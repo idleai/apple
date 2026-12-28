@@ -1,0 +1,13 @@
+format: idle-spec/0.1.2/module
+purpose: Look up a book by title.
+features:
+  catalog:
+    goal: Find a book in the collection.
+    flows:
+      find-book:
+        as: reader
+        story: Locate a book by its title.
+        steps:
+          - find: Match the title against the catalog.
+        checks:
+          match: Return only matching books.

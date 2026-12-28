@@ -1,0 +1,7 @@
+format: idle-spec/0.1.2/workspace
+version: 0.0.1
+modules:
+  shelf: {file: shelf.yaml}
+products:
+  library: {file: library.yaml, modules: [shelf]}
+  kiosk: {file: kiosk.yaml, modules: [shelf]}

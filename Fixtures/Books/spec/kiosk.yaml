@@ -1,0 +1,19 @@
+format: idle-spec/0.1.2/product
+product:
+  id: kiosk
+  name: Kiosk
+  purpose: Check availability at the library.
+  roles:
+    reader: A library visitor.
+features:
+  availability:
+    goal: Check whether I can borrow a book.
+    flows:
+      check-stock:
+        as: reader
+        story: See the number of copies on the shelf.
+        steps:
+          - search: {use: shelf@find-book}
+          - count: Show the available copies.
+        checks:
+          zero: Show zero when all copies are on loan.

@@ -1,0 +1,21 @@
+format: idle-spec/0.1.2/product
+product:
+  id: library
+  name: Library
+  purpose: Browse the collection.
+  roles:
+    reader: A library visitor.
+features:
+  reading:
+    goal: Find a book to read.
+    flows:
+      open-book:
+        as: reader
+        story: Open a book by title.
+        steps:
+          - search: {use: shelf@find-book}
+          - read: Read the first page.
+        checks:
+          title: The first page shows the selected title.
+platforms:
+  macos: {file: macos.yaml, view_format: swiftui}

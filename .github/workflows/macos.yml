@@ -1,0 +1,39 @@
+name: macOS
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: CI required
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check toolchains
+        run: |
+          swift --version
+          rustup toolchain install --no-self-update
+          rustup show active-toolchain
+          python3 --version
+      - name: Test the Mac client and native helper
+        run: Scripts/test.sh
+      - name: Build and check the release bundle
+        run: |
+          Scripts/build.sh release
+          app=.build/Idle.app
+          codesign --verify --deep --strict "$app"
+          test -x "$app/Contents/Helpers/idle-mac-host"
+          "$app/Contents/Helpers/spec" check Fixtures/Books
+          cmp LICENSE "$app/Contents/Resources/LICENSE"
+          notices="$app/Contents/Resources/ThirdPartyNotices.txt"
+          for name in Yams libyaml BoltFFI facet_generate editchain-engine idle-history-native app-core spec; do
+            grep -q "^$name " "$notices"
+          done
+          git diff --exit-code

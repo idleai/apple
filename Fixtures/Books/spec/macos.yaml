@@ -1,0 +1,30 @@
+platform: macos
+flows:
+  read:
+    title: Read a book
+    visits:
+      - screen: catalog
+      - {screen: page, via: {kind: control, control: open}}
+    implements:
+      open-book: {search: 1, read: 2}
+screens:
+  catalog:
+    title: Catalog
+    intent: Choose a book.
+    state: The selected book is available.
+    links: [screens/catalog.png]
+    regions:
+      - {id: books, name: Results, parent: viewport, contents: Books matching the title.}
+    controls:
+      - {id: open, role: button, region: books, label: Open}
+    checks:
+      - {ref: open, given: A book is selected., probe: Choose Open., expect: Show the book.}
+  page:
+    title: Page
+    intent: Read the book.
+    state: The first page is visible.
+    regions:
+      - {id: text, name: Text, parent: viewport, contents: The first page of the selected book.}
+    controls: []
+    checks:
+      - {ref: text, given: A book is open., probe: Read the page., expect: Show the selected title.}
