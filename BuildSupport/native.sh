@@ -17,6 +17,12 @@ if ! command -v cargo >/dev/null; then
 fi
 output="${BUILT_PRODUCTS_DIR:-$root/Generated/Link}"
 mkdir -p "$output"
+# The CI workflow stages a verified archive for this configuration before Xcode runs.
+if [[ -n "${IDLE_CI_ARCHIVE:-}" ]]; then
+    echo "Linking $CONFIGURATION native library from $IDLE_CI_ARCHIVE"
+    cp "$IDLE_CI_ARCHIVE" "$output/libidle_native.a"
+    exit 0
+fi
 cd Native
 export CFLAGS="${CFLAGS:-} -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
 # Match BoltFFI's generated ABI. Build one archive containing the core and

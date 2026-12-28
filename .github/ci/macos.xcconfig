@@ -1,0 +1,5 @@
+// CI compiles or validates the Rust archive before starting Xcode.
+IDLE_CI_ARCHIVE = $(SRCROOT)/.build/native/$(CONFIGURATION)/libidle_native.a
+COMPILATION_CACHE_ENABLE_CACHING = YES
+COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS = YES
+COMPILER_INDEX_STORE_ENABLE = NO
