@@ -1,0 +1,5 @@
+module AppCoreBindingsFFI {
+    header "boltffi.h"
+    link "idle_native"
+    export *
+}

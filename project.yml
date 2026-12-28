@@ -3,140 +3,120 @@ options:
   deploymentTarget:
     macOS: "15.0"
   createIntermediateGroups: true
-  generateEmptyDirectories: true
+  groupOrdering:
+    - order: [Apps, Packages, Tests, Native, BuildSupport, Fixtures, Products]
+    - pattern: IdleMac
+      order: [App, Navigation, Features, Settings, Resources]
 packages:
-  Yams:
-    url: https://github.com/jpsim/Yams.git
-    exactVersion: 6.4.1
+  IdleKit:
+    path: Packages/IdleKit
+  IdleNative:
+    path: Packages/IdleNative
+  IdleUI:
+    path: Packages/IdleUI
 settings:
   base:
     SWIFT_VERSION: "5.0"
     MACOSX_DEPLOYMENT_TARGET: "15.0"
     ARCHS: $(NATIVE_ARCH_ACTUAL)
-    SWIFT_INCLUDE_PATHS: '$(inherited) "$(SRCROOT)/Generated/Native"'
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
 fileGroups:
-  - project.yml
-  - README.md
-  - Info.plist
-  - Scripts
+  - BuildSupport
   - Fixtures
   - Native/src
   - Native/Cargo.toml
   - Native/Cargo.lock
   - Native/boltffi.toml
-  - rust-toolchain.toml
 aggregateTargets:
-  IdleNative:
+  BuildRust:
     settings:
       ENABLE_USER_SCRIPT_SANDBOXING: NO
     buildScripts:
-      - name: Compile Rust and generate Swift bindings
+      - name: Build the Rust static library
         shell: /bin/bash
         script: |
           set -euo pipefail
-          Scripts/bindings.sh
-          Scripts/resources.sh
+          BuildSupport/native.sh
         inputFileLists:
-          - $(SRCROOT)/Scripts/NativeInputs.xcfilelist
-        outputFileLists:
-          - $(SRCROOT)/Scripts/NativeOutputs.xcfilelist
-targetTemplates:
-  SwiftLibrary:
-    type: library.static
-    platform: macOS
-    settings:
-      SKIP_INSTALL: YES
-      DEFINES_MODULE: YES
-  LinkedProduct:
-    platform: macOS
-    settings:
-      base:
-        LIBRARY_SEARCH_PATHS: '$(inherited) "$(BUILT_PRODUCTS_DIR)"'
-        OTHER_LDFLAGS: ["$(inherited)", "-lidle_native", "-framework", Security]
-    dependencies:
-      - target: IdleKit
-      - target: AppCoreBindings
-      - target: AppTypes
-      - target: Serde
-  Tests:
-    templates: [LinkedProduct]
-    type: bundle.unit-test
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: ai.idle.$(TARGET_NAME)
+          - $(SRCROOT)/BuildSupport/NativeInputs.xcfilelist
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/libidle_native.a
 targets:
-  Serde:
-    templates: [SwiftLibrary]
-    sources:
-      - Generated/Core/dist/types/swift/AppTypes/Sources/Serde
-    dependencies:
-      - target: IdleNative
-  AppTypes:
-    templates: [SwiftLibrary]
-    sources:
-      - Generated/Core/dist/types/swift/AppTypes/Sources/AppTypes
-    dependencies:
-      - target: Serde
-  AppCoreBindings:
-    templates: [SwiftLibrary]
-    sources:
-      - Generated/Native/IdleNativeBoltFFI.swift
-    dependencies:
-      - target: IdleNative
-  IdleKit:
-    templates: [SwiftLibrary]
-    sources:
-      - Sources/IdleKit
-    dependencies:
-      - target: AppTypes
-      - target: AppCoreBindings
-      - package: Yams
-        link: true
   IdleMac:
-    templates: [LinkedProduct]
     type: application
+    platform: macOS
     productName: Idle
+    dependencies:
+      - target: BuildRust
+      - package: IdleKit
+      - package: IdleUI
     sources:
-      - Sources/IdleMac
+      - Apps/IdleMac
       - path: LICENSE
+        group: Apps/IdleMac/Resources
         buildPhase: resources
-      - path: Generated/Resources/Idle.icns
-        buildPhase: resources
-      - path: Generated/Resources/ThirdPartyNotices.txt
-        buildPhase: resources
+    postBuildScripts:
+      - name: Prepare app icon and license notices
+        script: BuildSupport/resources.sh
+        inputFileLists:
+          - $(SRCROOT)/BuildSupport/ResourceInputs.xcfilelist
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Idle.icns
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ThirdPartyNotices.txt
     settings:
       base:
         PRODUCT_NAME: Idle
         PRODUCT_MODULE_NAME: IdleMac
         PRODUCT_BUNDLE_IDENTIFIER: ai.idle.mac
-        INFOPLIST_FILE: Info.plist
+        INFOPLIST_FILE: Apps/IdleMac/Resources/Info.plist
         ENABLE_PREVIEWS: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
       configs:
         Release:
           DEPLOYMENT_POSTPROCESSING: YES
           STRIP_INSTALLED_PRODUCT: YES
-  IdleKitTests:
-    templates: [Tests]
+  # SwiftPM test bundles cannot depend on an Xcode aggregate target. Build the
+  # same test sources together here so linking always waits for the Rust archive.
+  IdleIntegrationTests:
+    type: bundle.unit-test
+    platform: macOS
+    dependencies:
+      - target: BuildRust
+      - package: IdleKit
+      - package: IdleNative
     sources:
-      - Tests/IdleKitTests
+      - path: Packages/IdleKit/Tests/IdleKitTests
+        createIntermediateGroups: false
+        group: Tests
+      - path: Packages/IdleNative/Tests/IdleNativeTests
+        createIntermediateGroups: false
+        group: Tests
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: ai.idle.IdleIntegrationTests
   IdleMacTests:
-    templates: [Tests]
-    sources:
-      - Tests/IdleMacTests
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/IdleMacTests]
+    dependencies:
+      - target: IdleMac
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: ai.idle.IdleMacTests
 schemes:
   IdleMac:
     build:
       targets:
         IdleMac: all
-        IdleKitTests: [test]
         IdleMacTests: [test]
+        IdleIntegrationTests: [test]
     run:
       config: Debug
     test:
       config: Debug
-      targets: [IdleKitTests, IdleMacTests]
+      targets:
+        - IdleMacTests
+        - IdleIntegrationTests
     archive:
       config: Release

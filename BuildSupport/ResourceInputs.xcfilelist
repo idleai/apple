@@ -1,0 +1,16 @@
+$(SRCROOT)/BuildSupport/resources.sh
+$(SRCROOT)/BuildSupport/icon.swift
+$(SRCROOT)/BuildSupport/notices.py
+$(SRCROOT)/Idle.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+$(SRCROOT)/Licenses/Yams.txt
+$(SRCROOT)/Licenses/boltffi.txt
+$(SRCROOT)/Licenses/facet.txt
+$(SRCROOT)/Licenses/facet_generate.txt
+$(SRCROOT)/Licenses/jsonschema.txt
+$(SRCROOT)/Licenses/libyaml.txt
+$(SRCROOT)/Licenses/mutants.txt
+$(SRCROOT)/Licenses/rustc_lexer.txt
+$(SRCROOT)/Licenses/serde-runtime.txt
+$(SRCROOT)/Licenses/simd.txt
+$(SRCROOT)/Native/Cargo.lock
+$(SRCROOT)/BuildSupport/bootstrap.sh

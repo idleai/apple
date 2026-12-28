@@ -1,0 +1,13 @@
+$(SRCROOT)/rust-toolchain.toml
+$(SRCROOT)/Native/Cargo.toml
+$(SRCROOT)/Native/Cargo.lock
+$(SRCROOT)/Native/boltffi.toml
+$(SRCROOT)/Native/.cargo/config.toml
+$(SRCROOT)/BuildSupport/native.sh
+$(SRCROOT)/BuildSupport/bootstrap.sh
+$(SRCROOT)/Native/src/archive.rs
+$(SRCROOT)/Native/src/document.rs
+$(SRCROOT)/Native/src/journal.rs
+$(SRCROOT)/Native/src/lib.rs
+$(SRCROOT)/Native/src/sessions.rs
+$(SRCROOT)/Native/src/validation.rs

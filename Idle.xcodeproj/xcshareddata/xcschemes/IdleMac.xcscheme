@@ -16,9 +16,9 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "738CF00A29463C40D7CE459A"
-               BuildableName = "IdleKitTests.xctest"
-               BlueprintName = "IdleKitTests"
+               BlueprintIdentifier = "2E45431409436FEECAF0B4BB"
+               BuildableName = "IdleIntegrationTests.xctest"
+               BlueprintName = "IdleIntegrationTests"
                ReferencedContainer = "container:Idle.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -73,9 +73,9 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "738CF00A29463C40D7CE459A"
-               BuildableName = "IdleKitTests.xctest"
-               BlueprintName = "IdleKitTests"
+               BlueprintIdentifier = "5774C9CC6EEFE41187683584"
+               BuildableName = "IdleMacTests.xctest"
+               BlueprintName = "IdleMacTests"
                ReferencedContainer = "container:Idle.xcodeproj">
             </BuildableReference>
          </TestableReference>
@@ -84,9 +84,9 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "5774C9CC6EEFE41187683584"
-               BuildableName = "IdleMacTests.xctest"
-               BlueprintName = "IdleMacTests"
+               BlueprintIdentifier = "2E45431409436FEECAF0B4BB"
+               BuildableName = "IdleIntegrationTests.xctest"
+               BlueprintName = "IdleIntegrationTests"
                ReferencedContainer = "container:Idle.xcodeproj">
             </BuildableReference>
          </TestableReference>

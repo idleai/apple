@@ -23,10 +23,12 @@ jobs:
           rustup show active-toolchain
           python3 --version
       - name: Test the IdleMac scheme and lint Rust
-        run: Scripts/test.sh
+        run: BuildSupport/test.sh
+      - name: Check the committed Swift and C interfaces
+        run: BuildSupport/bindings.sh --check
       - name: Build and check the release bundle
         run: |
-          Scripts/build.sh release
+          BuildSupport/build.sh release
           app=.build/Xcode/Build/Products/Release/Idle.app
           codesign --verify --deep --strict "$app"
           test ! -e "$app/Contents/Helpers/idle-mac-host"
