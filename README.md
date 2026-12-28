@@ -63,8 +63,9 @@ open .build/Xcode/Build/Products/Release/Idle.app
 ```
 
 The test script also checks Rust formatting and Clippy. The Xcode integration
-test target compiles the package tests with an explicit dependency on
-**BuildRust**, so the first test run waits for the archive. Tests use temporary
+test target compiles the IdleKit and IdleNative tests with an explicit dependency on
+**BuildRust**, so the first test run waits for the archive. The IdleUI tests run
+independently under the same scheme. Tests use temporary
 folders, Git, local Python processes and a loopback server. They need no
 provider account or private workspace.
 
@@ -72,7 +73,7 @@ For standalone package development, build the archive once and pass its
 directory to the Swift linker. Rerun the native build after Rust changes.
 
 ```sh
-swift build --package-path Packages/IdleUI
+swift test --package-path Packages/IdleUI
 BuildSupport/native.sh
 swift test --package-path Packages/IdleNative -Xlinker -L"$PWD/Generated/Link"
 swift test --package-path Packages/IdleKit -Xlinker -L"$PWD/Generated/Link"

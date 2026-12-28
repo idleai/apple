@@ -118,5 +118,6 @@ schemes:
       targets:
         - IdleMacTests
         - IdleIntegrationTests
+        - package: IdleUI/IdleUITests
     archive:
       config: Release

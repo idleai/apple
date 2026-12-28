@@ -90,6 +90,17 @@
                ReferencedContainer = "container:Idle.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "IdleUITests"
+               BuildableName = "IdleUITests"
+               BlueprintName = "IdleUITests"
+               ReferencedContainer = "container:Packages/IdleUI">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>
