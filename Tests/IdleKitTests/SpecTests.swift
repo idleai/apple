@@ -8,14 +8,13 @@ final class SpecTests: XCTestCase {
     let fm = FileManager.default
     let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
-    var compiler: URL { package.appendingPathComponent(".deps/spec/target/release/spec") }
 
     func temporary(_ body: (SpecStore, URL) throws -> Void) throws {
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: base, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: base) }
-        let context = Checkout(folder: base, branch: "", storage: base, host: compiler)
-        try body(SpecStore(context, compiler: compiler), base)
+        let context = Checkout(folder: base, branch: "", storage: base)
+        try body(SpecStore(context), base)
     }
     func example(_ suite: Bool) throws -> [SpecChange] {
         var goal = Goal()
@@ -64,10 +63,9 @@ final class SpecTests: XCTestCase {
         let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: folder) }
-        let context = try Checkout.open(
-            folder, storage: folder, host: package.appendingPathComponent("Native/target/debug/idle-mac-host"))
+        let context = try Checkout.open(folder, storage: folder)
         let path = "design/my-product.yaml"
-        let store = SpecStore(context, compiler: compiler, entries: [path])
+        let store = SpecStore(context, entries: [path])
         let original = try XCTUnwrap(try example(false).first?.text)
         let saved = original + "\n# Second version\n"
         let message = try store.saveAndRecord([SpecChange(path: path, base: nil, text: original)])
@@ -130,7 +128,7 @@ final class SpecTests: XCTestCase {
         let folder = package.appendingPathComponent("Fixtures/Books")
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: base) }
-        let store = SpecStore(try Checkout.open(folder, storage: base, host: compiler), compiler: compiler)
+        let store = SpecStore(try Checkout.open(folder, storage: base))
         let docs = try store.scan()
         XCTAssertEqual(docs.filter { $0.format == "product" }.count, 2)
         XCTAssertEqual(docs.filter { $0.format == "module" }.count, 1)

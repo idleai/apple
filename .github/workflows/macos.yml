@@ -22,15 +22,17 @@ jobs:
           rustup toolchain install --no-self-update
           rustup show active-toolchain
           python3 --version
-      - name: Test the Mac client and native helper
+      - name: Test the IdleMac scheme and lint Rust
         run: Scripts/test.sh
       - name: Build and check the release bundle
         run: |
           Scripts/build.sh release
-          app=.build/Idle.app
+          app=.build/Xcode/Build/Products/Release/Idle.app
           codesign --verify --deep --strict "$app"
-          test -x "$app/Contents/Helpers/idle-mac-host"
-          "$app/Contents/Helpers/spec" check Fixtures/Books
+          test ! -e "$app/Contents/Helpers/idle-mac-host"
+          test ! -e "$app/Contents/Helpers/spec"
+          test -s "$app/Contents/Resources/Idle.icns"
+          test -f .build/Xcode/Build/Products/Release/IdleNative.xcframework/Info.plist
           cmp LICENSE "$app/Contents/Resources/LICENSE"
           notices="$app/Contents/Resources/ThirdPartyNotices.txt"
           for name in Yams libyaml BoltFFI facet_generate editchain-engine idle-history-native app-core spec; do

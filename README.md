@@ -4,37 +4,48 @@ Idle is a local SwiftUI client for editing product specs, reviewing Git and agen
 history, and continuing conversations. Editing and history work offline.
 Conversations use a connection you test and explicitly select.
 
-## Build and run
+## Open in Xcode
 
 Use macOS 15 or later, Xcode with Swift 6, Git 2.29 or later with SHA-256
 repository support, Python 3.9 or later, and [rustup](https://rustup.rs).
-Run these commands from the root of this checkout.
+
+1. Open **[Idle.xcodeproj](Idle.xcodeproj)**. Pick the **IdleMac** scheme and **My Mac**.
+2. Press **⌘R** to run the app with the debugger or **⌘U** to run both test suites.
+3. For a SwiftUI preview, open `Sources/IdleMac/IdleApp.swift` and show the canvas.
+
+The project and shared scheme are checked in. XcodeGen is only needed when
+regenerating the project. Builds use the current Mac’s architecture and local
+signing. These development builds have no Developer ID signature or notarization.
+
+The first build needs network access to GitHub, crates.io and the Rust toolchain
+servers. Xcode resolves Yams through SwiftPM. The IdleNative target fetches the
+pinned public repositories into `.deps/`, builds the Rust library, generates
+the Swift bindings, and prepares the icon and license notices. Allow several
+minutes for a cold build. The repository selects Rust 1.97.0 and installs
+BoltFFI CLI 0.31.0 into `.build-tools/` if needed. If a pinned checkout has
+local changes or a different revision, bootstrap stops so you can keep your work.
+
+## Command line
+
+The scripts use the same Xcode scheme and keep their products under
+`.build/Xcode`. The test script also checks Rust formatting and Clippy.
 
 ```sh
 Scripts/test.sh
+Scripts/build.sh debug
+open .build/Xcode/Build/Products/Debug/Idle.app
 Scripts/build.sh release
-open .build/Idle.app
+open .build/Xcode/Build/Products/Release/Idle.app
 ```
 
-Both scripts run `Scripts/bootstrap.sh`. On the first run it fetches public
-revisions of [EditChain](https://github.com/idleai/editchain),
-[host-tools](https://github.com/idleai/host-tools),
-[app-core](https://github.com/idleai/app-core) and
-[spec](https://github.com/idleai/spec) into `.deps/`. You can run bootstrap
-on its own to inspect the revisions. It stops if a checkout has local changes
-or a different revision. Move that directory aside before retrying.
-
-The first build needs internet access to GitHub, crates.io and the Rust
-toolchain servers. The repository selects Rust 1.97.0 and installs BoltFFI
-CLI 0.31.0 in `.build-tools/` if needed. The Rust and Swift lockfiles specify
-the package versions. No private workspace, API key or provider account is
-required. Tests use temporary folders, a real Git repository, the native
-helper, local Python processes and a loopback HTTP server.
-
-For development run `Scripts/build.sh debug`. Both modes sign the app and
-its two helpers locally. This bundle has no Developer ID signature or
-notarization. Quit Idle before replacing the bundle. Use the scripts to
-package the helpers, generated bindings and license notices.
+Tests use temporary folders, Git, the linked Rust code, local Python processes
+and a loopback HTTP server. No provider account, API key or private workspace
+is required. For SwiftPM-only development, run `Scripts/bindings.sh` before
+`swift test --disable-automatic-resolution`. SwiftPM builds the command and
+library targets. Xcode packages the complete application. The release script also wraps the same
+Rust archive and its C module in `IdleNative.xcframework` beside the app. It
+contains the macOS slice for the build architecture. The generated Swift
+wrapper is in `Generated/Native/IdleNativeBoltFFI.swift` after the build.
 
 ## Try the app
 
@@ -53,12 +64,23 @@ package the helpers, generated bindings and license notices.
 | SwiftUI in `Sources/IdleMac` | Mac window, sheets, keyboard, marked text, navigation and editor. |
 | `Sources/IdleKit` | Checkout identity, spec discovery and validation, provider adapters and the actor driving the generated app-core protocol. |
 | `.deps/app-core` | Shared Crux session and workspace state, timeline navigation, typed effects and continuation IDs. The app checks protocol 15 before dispatching. |
-| `Native` | Local effect adapter. One child process per request, serialized by checkout. No listening server. |
+| `Native` | In-process Rust effects and spec validation via BoltFFI. A per-checkout file lock serializes history access. |
 | `.deps/host-tools` | Bound history service, indexed timeline queries, Git documents and exact content previews. |
 | `.deps/editchain` | Append-only operations, relationships, content blobs and indexes. Saved records reference the Git revision observed when accepted. |
-| `.deps/spec` | The bundled spec command validates a staged copy before a reviewed write. |
+| `.deps/spec` | The linked Rust library validates every product in the staged entries before a reviewed write. |
 
-The binding script stages the pinned app-core sources in `Generated/Core` and applies the same local Cargo overrides as the native helper. The generated project uses `Scripts/Bindings.lock` to resolve the patched dependency graph. Rerun the script after changing Rust contracts. The app links the generated Rust library statically.
+The `IdleNative` build target produces a single `libidle_native.a`. It includes
+the pinned app-core bridge, host-tools, EditChain and the spec validator.
+Cargo resolves the runtime graph with `Native/Cargo.lock`. The app-core type
+generator runs separately in `Generated/Core` with `Scripts/Bindings.lock`.
+Git and explicitly chosen ACP agents still run as external programs.
+
+Edit [project.yml](project.yml) when changing targets. Keep the input and
+output lists in `Scripts/Native*.xcfilelist` current for incremental builds.
+After building once to populate the generated source groups, run
+`xcodegen generate` (tested with XcodeGen 2.47.0) and commit the updated
+project and shared scheme. Keep the Yams pin consistent with `Package.resolved`
+and its [license copy](Licenses/README.md).
 
 ## Storage and permissions
 

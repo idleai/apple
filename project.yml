@@ -1,0 +1,142 @@
+name: Idle
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+packages:
+  Yams:
+    url: https://github.com/jpsim/Yams.git
+    exactVersion: 6.4.1
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    ARCHS: $(NATIVE_ARCH_ACTUAL)
+    SWIFT_INCLUDE_PATHS: '$(inherited) "$(SRCROOT)/Generated/Native"'
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+fileGroups:
+  - project.yml
+  - README.md
+  - Info.plist
+  - Scripts
+  - Fixtures
+  - Native/src
+  - Native/Cargo.toml
+  - Native/Cargo.lock
+  - Native/boltffi.toml
+  - rust-toolchain.toml
+aggregateTargets:
+  IdleNative:
+    settings:
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+    buildScripts:
+      - name: Compile Rust and generate Swift bindings
+        shell: /bin/bash
+        script: |
+          set -euo pipefail
+          Scripts/bindings.sh
+          Scripts/resources.sh
+        inputFileLists:
+          - $(SRCROOT)/Scripts/NativeInputs.xcfilelist
+        outputFileLists:
+          - $(SRCROOT)/Scripts/NativeOutputs.xcfilelist
+targetTemplates:
+  SwiftLibrary:
+    type: library.static
+    platform: macOS
+    settings:
+      SKIP_INSTALL: YES
+      DEFINES_MODULE: YES
+  LinkedProduct:
+    platform: macOS
+    settings:
+      base:
+        LIBRARY_SEARCH_PATHS: '$(inherited) "$(BUILT_PRODUCTS_DIR)"'
+        OTHER_LDFLAGS: ["$(inherited)", "-lidle_native", "-framework", Security]
+    dependencies:
+      - target: IdleKit
+      - target: AppCoreBindings
+      - target: AppTypes
+      - target: Serde
+  Tests:
+    templates: [LinkedProduct]
+    type: bundle.unit-test
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: ai.idle.$(TARGET_NAME)
+targets:
+  Serde:
+    templates: [SwiftLibrary]
+    sources:
+      - Generated/Core/dist/types/swift/AppTypes/Sources/Serde
+    dependencies:
+      - target: IdleNative
+  AppTypes:
+    templates: [SwiftLibrary]
+    sources:
+      - Generated/Core/dist/types/swift/AppTypes/Sources/AppTypes
+    dependencies:
+      - target: Serde
+  AppCoreBindings:
+    templates: [SwiftLibrary]
+    sources:
+      - Generated/Native/IdleNativeBoltFFI.swift
+    dependencies:
+      - target: IdleNative
+  IdleKit:
+    templates: [SwiftLibrary]
+    sources:
+      - Sources/IdleKit
+    dependencies:
+      - target: AppTypes
+      - target: AppCoreBindings
+      - package: Yams
+        link: true
+  IdleMac:
+    templates: [LinkedProduct]
+    type: application
+    productName: Idle
+    sources:
+      - Sources/IdleMac
+      - path: LICENSE
+        buildPhase: resources
+      - path: Generated/Resources/Idle.icns
+        buildPhase: resources
+      - path: Generated/Resources/ThirdPartyNotices.txt
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Idle
+        PRODUCT_MODULE_NAME: IdleMac
+        PRODUCT_BUNDLE_IDENTIFIER: ai.idle.mac
+        INFOPLIST_FILE: Info.plist
+        ENABLE_PREVIEWS: YES
+      configs:
+        Release:
+          DEPLOYMENT_POSTPROCESSING: YES
+          STRIP_INSTALLED_PRODUCT: YES
+  IdleKitTests:
+    templates: [Tests]
+    sources:
+      - Tests/IdleKitTests
+  IdleMacTests:
+    templates: [Tests]
+    sources:
+      - Tests/IdleMacTests
+schemes:
+  IdleMac:
+    build:
+      targets:
+        IdleMac: all
+        IdleKitTests: [test]
+        IdleMacTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [IdleKitTests, IdleMacTests]
+    archive:
+      config: Release

@@ -256,3 +256,8 @@ struct Shell: View {
         }
     }
 }
+
+#Preview("Welcome") {
+    Shell().environmentObject(Workspace())
+        .frame(width: 1180, height: 740)
+}

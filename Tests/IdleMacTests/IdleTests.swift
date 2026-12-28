@@ -4,9 +4,6 @@ import XCTest
 @testable import IdleKit
 
 final class IdleTests: XCTestCase {
-    private let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent()
-
     func testRetainedHistoryIsSeparateFromActiveSessions() async throws {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -14,9 +11,8 @@ final class IdleTests: XCTestCase {
         let source = base.appendingPathComponent("first")
         let target = base.appendingPathComponent("second")
         for folder in [source, target] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
-        let host = package.appendingPathComponent("Native/target/debug/idle-mac-host")
-        let from = try Checkout.open(source, storage: base, host: host)
-        let to = try Checkout.open(target, storage: base, host: host)
+        let from = try Checkout.open(source, storage: base)
+        let to = try Checkout.open(target, storage: base)
         let writer = try Bridge(from)
         _ = try await writer.open(connected: true)
         let view = try await writer.create(title: "From an older archive")
@@ -53,8 +49,7 @@ final class IdleTests: XCTestCase {
                 "-c", "user.name=Local", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false", "commit",
                 "--allow-empty", "-m", "Start the history",
             ])
-        let checkout = try Checkout.open(
-            repo, storage: sandbox, host: package.appendingPathComponent("Native/target/debug/idle-mac-host"))
+        let checkout = try Checkout.open(repo, storage: sandbox)
         let bridge = try Bridge(checkout)
         let first = try await bridge.open(connected: true)
         XCTAssertEqual(first.sessions.load, .ready)
@@ -102,3 +97,22 @@ final class IdleTests: XCTestCase {
         } catch {}
     }
 }
+
+#if !SWIFT_PACKAGE
+    extension IdleTests {
+        func testXcodeApplicationBundle() throws {
+            let products = Bundle(for: IdleTests.self).bundleURL.deletingLastPathComponent()
+            let app = try XCTUnwrap(Bundle(url: products.appendingPathComponent("Idle.app")))
+            XCTAssertEqual(app.bundleIdentifier, "ai.idle.mac")
+            XCTAssertNotNil(app.executableURL)
+            for resource in ["Idle.icns", "LICENSE", "ThirdPartyNotices.txt"] {
+                XCTAssertNotNil(app.url(forResource: resource, withExtension: nil), resource)
+            }
+            for helper in ["idle-mac-host", "spec"] {
+                XCTAssertFalse(
+                    FileManager.default.fileExists(
+                        atPath: app.bundleURL.appendingPathComponent("Contents/Helpers/\(helper)").path))
+            }
+        }
+    }
+#endif

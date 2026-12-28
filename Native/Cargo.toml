@@ -1,11 +1,19 @@
 [package]
-name = "idle-mac-host"
+name = "idle-native"
 version = "0.0.1"
 edition = "2024"
 publish = false
 license = "MIT"
 
+[lib]
+crate-type = ["staticlib"]
+
 [dependencies]
+boltffi = { version = "=0.31.0", default-features = false }
+thiserror = "2"
+spec = { path = "../.deps/spec" }
+anyhow = "1"
+walkdir = "2"
 idle-history = { path = "../.deps/host-tools/crates/idle-history" }
 idle-history-native = { path = "../.deps/host-tools/crates/idle-history-native" }
 app-core = { path = "../.deps/app-core/crates/app-core" }

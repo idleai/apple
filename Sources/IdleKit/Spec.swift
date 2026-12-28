@@ -1,3 +1,4 @@
+import AppCoreBindings
 import Foundation
 import Yams
 
@@ -167,12 +168,10 @@ public struct Goal {
 
 public struct SpecStore {
     public let checkout: Checkout
-    public let compiler: URL
     public let entries: [String]
-    public init(_ checkout: Checkout, compiler: URL? = nil, entries: [String] = []) {
+    public init(_ checkout: Checkout, entries: [String] = []) {
         self.checkout = checkout
         self.entries = entries
-        self.compiler = compiler ?? Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/spec")
     }
 
     private func url(_ path: String) throws -> URL {
@@ -274,10 +273,11 @@ public struct SpecStore {
         }
         do {
             return try targets.map { target in
-                let response = try run(compiler, ["check", target.path])
-                return readable(String(decoding: response, as: UTF8.self))
+                readable(try validateSpec(path: target.path))
             }.joined(separator: "\n")
-        } catch { throw IdleError(readable(error.localizedDescription)) }
+        } catch BindingError.shell(let details) {
+            throw IdleError(readable(details))
+        }
     }
 
     /// A recording failure after the write must never invite a duplicate save.
@@ -292,9 +292,7 @@ public struct SpecStore {
         do {
             for change in changes {
                 let event = Save(path: change.path, base: change.base, text: change.text)
-                _ = try run(
-                    checkout.host, ["save", checkout.directory.path, checkout.folder.path],
-                    input: JSONEncoder().encode(event))
+                _ = try checkout.perform("save", input: JSONEncoder().encode(event))
             }
             return "Saved, validated and recorded in Activity."
         } catch {

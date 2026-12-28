@@ -91,10 +91,7 @@ final class ProviderTests: XCTestCase {
         config.executable = script.path
         let check = try await config.test()
         XCTAssertEqual(check, "session/new Reply with the word Ready.")
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let workspace = try Checkout.open(
-            directory, storage: directory, host: root.appendingPathComponent("Native/target/debug/idle-mac-host"))
+        let workspace = try Checkout.open(directory, storage: directory)
         let client = try Bridge(workspace)
         _ = try await client.open(connected: true)
         let created = try await client.create(title: "Local ACP round trip")

@@ -1,4 +1,4 @@
-"""Collect redistribution notices for the native helper, Swift bindings and spec CLI."""
+"""Collect redistribution notices for the combined static library and Swift dependencies."""
 
 import json
 from collections import defaultdict
@@ -34,7 +34,7 @@ def crates(directory, package, host):
         key = (item["name"], "v" + item["version"])
         if key in selected:
             selected.remove(key)
-            if item["name"] != "idle-mac-host":
+            if item["name"] != "idle-native":
                 yield item
     if selected:
         raise ValueError(f"Missing package metadata for {sorted(selected)}")
@@ -72,21 +72,16 @@ def main(output):
             raise ValueError(f"Empty license for {name}")
         labels[body].add(name)
 
-    for directory, package in [
-        ("Native", "idle-mac-host"),
-        ("Generated/Core", "app-core-bindings"),
-        (".deps/spec", "spec"),
-    ]:
-        for item in crates(directory, package, host):
-            label = f"{item['name']} {item['version']} ({item['license'] or 'see license'})"
-            if "MPL-2.0" in (item["license"] or ""):
-                sources.add(f"https://crates.io/api/v1/crates/{item['name']}/{item['version']}/download")
-            for path in texts(item):
-                add(label, path)
+    for item in crates("Native", "idle-native", host):
+        label = f"{item['name']} {item['version']} ({item['license'] or 'see license'})"
+        if "MPL-2.0" in (item["license"] or ""):
+            sources.add(f"https://crates.io/api/v1/crates/{item['name']}/{item['version']}/download")
+        for path in texts(item):
+            add(label, path)
 
     pin = next(p for p in json.loads((ROOT / "Package.resolved").read_text())["pins"]
                if p["identity"] == "yams")
-    add("Yams " + pin["state"]["version"], ROOT / ".build/checkouts/Yams/LICENSE")
+    add("Yams " + pin["state"]["version"], EXTRA / "Yams.txt")
     add("libyaml (bundled by Yams)", EXTRA / "libyaml.txt")
     add("BoltFFI Swift bindings", EXTRA / "boltffi.txt")
     add("facet_generate Swift runtime", EXTRA / "facet_generate.txt")

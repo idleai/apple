@@ -1,8 +1,13 @@
-//! One typed local effect per process. No network listener or global working directory.
+//! Shared Apple bindings for app-core, local effects and spec validation.
+// Reuse the exact shell interface from the pinned app-core checkout.
+#[path = "../../.deps/app-core/crates/app-core-bindings/src/ffi.rs"]
+mod ffi;
+pub use ffi::{AppCore, BindingError};
 mod archive;
 mod document;
 mod journal;
 mod sessions;
+mod validation;
 
 use app_core::history::{self, QueryAction, QueryResult};
 use app_core::module::EffectError;
@@ -11,10 +16,8 @@ use editchain_engine::Engine;
 use idle_history::binding::RepositoryChainBinding;
 use idle_history_native::history::service::Binding;
 use std::{
-    env,
     error::Error,
     fs::{self, File},
-    io::{self, Read, Write},
     path::PathBuf,
 };
 
@@ -31,11 +34,64 @@ fn query(binding: Binding, request: &history::Query) -> history::QueryOutput {
         .map_err(Into::into)
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let mut args = env::args_os().skip(1);
-    let command = args.next().ok_or("Missing effect")?;
-    let root = PathBuf::from(args.next().ok_or("Missing storage")?);
-    let repo = PathBuf::from(args.next().ok_or("Missing checkout")?).canonicalize()?;
+fn failure(details: String) -> BindingError {
+    BindingError::Shell { details }
+}
+
+// Swift cooperative threads have a small stack. Recursive EditChain decoding
+// and spec validation can exhaust it in Debug. Keep the borrowed request alive
+// until the worker has finished, including when the Rust operation panics.
+fn on_worker<T: Send>(
+    operation: impl FnOnce() -> Result<T, BindingError> + Send,
+) -> Result<T, BindingError> {
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .name("Idle native".into())
+            .stack_size(8 * 1024 * 1024)
+            .spawn_scoped(scope, operation)
+            .map_err(|error| failure(error.to_string()))?
+            .join()
+            .map_err(|_| failure("Native operation stopped unexpectedly.".into()))?
+    })
+}
+
+/// Perform one serialized effect against the selected checkout.
+#[boltffi::export]
+pub fn execute_host(
+    command: String,
+    storage: String,
+    checkout: String,
+    connected: bool,
+    input: &[u8],
+) -> Result<Vec<u8>, BindingError> {
+    on_worker(|| {
+        execute(
+            &command,
+            PathBuf::from(storage),
+            PathBuf::from(checkout),
+            connected,
+            input,
+        )
+        .map_err(|error| failure(error.to_string()))
+    })
+}
+
+/// Validate a staged product or workspace using the pinned spec library.
+#[boltffi::export]
+pub fn validate_spec(path: String) -> Result<String, BindingError> {
+    on_worker(|| {
+        validation::check(PathBuf::from(path)).map_err(|error| failure(format!("{error:#}")))
+    })
+}
+
+fn execute(
+    command: &str,
+    root: PathBuf,
+    repo: PathBuf,
+    ready: bool,
+    data: &[u8],
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let repo = repo.canonicalize()?;
     let chain = root
         .file_name()
         .and_then(|s| s.to_str())
@@ -47,9 +103,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return Err("Invalid local binding".into());
     }
-    let mut data = vec![];
     const LIMIT: u64 = 16 * 1024 * 1024;
-    io::stdin().take(LIMIT + 1).read_to_end(&mut data)?;
     if data.len() as u64 > LIMIT {
         return Err("Effect exceeds 16 MiB".into());
     }
@@ -85,31 +139,29 @@ fn main() -> Result<(), Box<dyn Error>> {
             .then_some(repo),
         };
         if command == "document" {
-            document::read(binding, codec.deserialize(&data)?)?
+            document::read(binding, codec.deserialize(data)?)?
         } else {
-            bincode::serialize(&query(binding, &codec.deserialize(&data)?))?
+            bincode::serialize(&query(binding, &codec.deserialize(data)?))?
         }
     } else if command == "session" {
-        let ready = args.next().is_some_and(|v| v == "connected");
         bincode::serialize(&sessions::resolve(
             &engine,
             chain,
             &repo,
-            codec.deserialize(&data)?,
+            codec.deserialize(data)?,
             ready,
         ))?
     } else if command == "import" {
-        archive::install(&root, &serde_json::from_slice::<PathBuf>(&data)?)?;
+        archive::install(&root, &serde_json::from_slice::<PathBuf>(data)?)?;
         Vec::new()
     } else if command == "save" {
-        journal::record_save(&engine, &repo, serde_json::from_slice(&data)?)?;
+        journal::record_save(&engine, &repo, serde_json::from_slice(data)?)?;
         Vec::new()
     } else if command == "finish" {
-        sessions::finish(&engine, serde_json::from_slice(&data)?)?;
+        sessions::finish(&engine, serde_json::from_slice(data)?)?;
         Vec::new()
     } else {
         return Err("Unknown host request".into());
     };
-    io::stdout().write_all(&reply)?;
-    Ok(())
+    Ok(reply)
 }

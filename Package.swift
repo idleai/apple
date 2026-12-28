@@ -3,7 +3,7 @@
 import Foundation
 import PackageDescription
 
-let dist = "Generated/Core/dist"
+let native = "Generated/Native"
 let link = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Generated/Link")
     .path
 let package = Package(
@@ -14,18 +14,19 @@ let package = Package(
         .library(name: "IdleKit", targets: ["IdleKit"]),
     ],
     dependencies: [
-        .package(path: "\(dist)/types/swift/AppTypes"),
+        .package(path: "Generated/Core/dist/types/swift/AppTypes"),
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.0.0"),
     ],
     targets: [
-        .systemLibrary(name: "AppCoreBindingsFFI", path: "\(dist)/native/swift"),
+        .systemLibrary(name: "AppCoreBindingsFFI", path: native),
         .target(
             name: "AppCoreBindings", dependencies: ["AppCoreBindingsFFI"],
-            path: "\(dist)/native/swift", exclude: ["boltffi.h", "module.modulemap"]),
+            path: native, exclude: ["boltffi.h", "module.modulemap"]),
         .target(
             name: "IdleKit", dependencies: ["AppCoreBindings", "AppTypes", "Yams"],
             linkerSettings: [.unsafeFlags(["-L", link]), .linkedFramework("Security")]),
         .executableTarget(name: "IdleMac", dependencies: ["IdleKit", "AppTypes"]),
+        .testTarget(name: "IdleKitTests", dependencies: ["IdleKit", "AppTypes"]),
         .testTarget(name: "IdleMacTests", dependencies: ["IdleKit", "IdleMac", "AppTypes"]),
     ],
     swiftLanguageModes: [.v5]

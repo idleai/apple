@@ -22,33 +22,37 @@ public struct Checkout: Hashable {
     public let branch: String
     public let id: String
     public let directory: URL
-    public let host: URL
-    public init(folder: URL, branch: String, storage: URL, host: URL) {
+    public init(folder: URL, branch: String, storage: URL) {
         let root = folder.standardizedFileURL.resolvingSymlinksInPath()
         self.folder = root
         self.branch = branch
-        self.host = host
         id = SHA256.hash(data: Data((root.path + "\0" + branch).utf8)).map { String(format: "%02x", $0) }.joined()
         directory = storage.appendingPathComponent(id, isDirectory: true)
     }
 
-    public static func open(_ url: URL, storage: URL? = nil, host: URL? = nil) throws -> Checkout {
+    public static func open(_ url: URL, storage: URL? = nil) throws -> Checkout {
         let store =
             try storage
             ?? FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask,
                 appropriateFor: nil, create: true
             ).appendingPathComponent("ai.idle.mac/Workspaces")
-        let executable = host ?? Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/idle-mac-host")
-        guard FileManager.default.isExecutableFile(atPath: executable.path) else {
-            throw IdleError("The Idle host is missing. Rebuild the app bundle.")
-        }
         let name = try? git(url, ["symbolic-ref", "--quiet", "--short", "HEAD"])
         let branch = name ?? (try? git(url, ["rev-parse", "--verify", "HEAD"])) ?? ""
-        let result = Checkout(folder: url, branch: branch, storage: store, host: executable)
+        let result = Checkout(folder: url, branch: branch, storage: store)
         try FileManager.default.createDirectory(
             at: result.directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return result
+    }
+
+    func perform(_ command: String, input: Data, connected: Bool = false) throws -> Data {
+        do {
+            return try executeHost(
+                command: command, storage: directory.path, checkout: folder.path, connected: connected,
+                input: input)
+        } catch BindingError.shell(let details) {
+            throw IdleError(details)
+        }
     }
 
     public static func git(_ url: URL, _ args: [String]) throws -> String {
@@ -140,10 +144,7 @@ public actor Bridge {
     }
 
     private func host(_ name: String, _ data: Data) throws -> Data {
-        try run(
-            checkout.host,
-            [name, checkout.directory.path, checkout.folder.path, connected ? "connected" : "offline"], input: data
-        )
+        try checkout.perform(name, input: data, connected: connected)
     }
 
     private func workspace(_ operation: WorkspaceOperation) throws -> Data {
