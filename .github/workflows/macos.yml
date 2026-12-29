@@ -8,25 +8,92 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: macos-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
-    name: CI required
+    name: macOS ${{ matrix.configuration }}
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    env:
+      CARGO_INCREMENTAL: "0"
+      SAVE_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check toolchains
+      - name: Check toolchains and pinned sources
         run: |
           swift --version
+          xcodebuild -version
           rustup toolchain install --no-self-update
           rustup show active-toolchain
           python3 --version
+          BuildSupport/bootstrap.sh
+      - id: keys
+        name: Fingerprint build inputs
+        run: .github/ci/cache-keys.sh "${{ matrix.configuration }}" >> "$GITHUB_OUTPUT"
+
+      # Native products require an exact match. Compiler caches can reuse older entries.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: native
+        name: Restore Rust library
+        with:
+          key: ${{ steps.keys.outputs.native }}
+          path: .build/native/${{ matrix.configuration }}
+      - name: Verify Rust library
+        id: verified
+        run: |
+          .github/ci/native-cache.sh verify "${{ matrix.configuration }}" \
+            "${{ steps.keys.outputs.native }}" "${{ steps.native.outputs.cache-hit }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Cargo downloads and Clippy dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: Native -> ../.build/clippy
+          key: ${{ steps.keys.outputs.platform }}-${{ hashFiles('BuildSupport/Bindings.lock') }}
+          cache-bin: false
+          cache-targets: ${{ matrix.configuration == 'Debug' }}
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
+      - name: Restore sccache
+        if: steps.verified.outputs.hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: rust
+        with:
+          key: ${{ steps.keys.outputs.rust }}
+          restore-keys: ${{ steps.keys.outputs.rust_prefix }}
+          path: .build/sccache
+      - name: Compile native library and check generated interfaces in Debug
+        if: steps.verified.outputs.hit != 'true'
+        run: |
+          .github/ci/install-tools.sh "${{ matrix.configuration }}"
+          .github/ci/build-native.sh "${{ matrix.configuration }}"
+          .github/ci/native-cache.sh record "${{ matrix.configuration }}" "${{ steps.keys.outputs.native }}"
+
+      - name: Restore Xcode compiler cache and SwiftPM downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: xcode
+        with:
+          key: ${{ steps.keys.outputs.xcode }}
+          restore-keys: ${{ steps.keys.outputs.xcode_prefix }}
+          path: |
+            .build/Xcode/CompilationCache.noindex
+            .build/Xcode/SourcePackages/repositories
       - name: Test the IdleMac scheme and lint Rust
+        if: matrix.configuration == 'Debug'
+        env:
+          XCODE_XCCONFIG_FILE: ${{ github.workspace }}/.github/ci/macos.xcconfig
+          CARGO_TARGET_DIR: ${{ github.workspace }}/.build/clippy
         run: BuildSupport/test.sh
-      - name: Check the committed Swift and C interfaces
-        run: BuildSupport/bindings.sh --check
       - name: Build and check the release bundle
+        if: matrix.configuration == 'Release'
+        env:
+          XCODE_XCCONFIG_FILE: ${{ github.workspace }}/.github/ci/macos.xcconfig
         run: |
           BuildSupport/build.sh release
           app=.build/Xcode/Build/Products/Release/Idle.app
@@ -40,4 +107,37 @@ jobs:
           for name in Yams libyaml BoltFFI facet_generate editchain-engine idle-history-native app-core spec; do
             grep -q "^$name " "$notices"
           done
-          git diff --exit-code
+      - run: git diff --exit-code
+
+      - name: Save verified Rust library
+        if: env.SAVE_CACHE == 'true' && steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.keys.outputs.native }}
+          path: .build/native/${{ matrix.configuration }}
+      - name: Save sccache
+        if: >-
+          env.SAVE_CACHE == 'true' && steps.verified.outputs.hit != 'true' &&
+          steps.rust.outputs.cache-hit != 'true' && hashFiles('.build-tools/bin/sccache') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.keys.outputs.rust }}
+          path: .build/sccache
+      - name: Save Xcode compiler cache and SwiftPM downloads
+        if: env.SAVE_CACHE == 'true' && steps.xcode.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.keys.outputs.xcode }}
+          path: |
+            .build/Xcode/CompilationCache.noindex
+            .build/Xcode/SourcePackages/repositories
+
+  required:
+    name: CI required
+    if: always()
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require both macOS configurations
+        run: test "${{ needs.build.result }}" = success

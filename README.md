@@ -110,11 +110,32 @@ After a Rust interface or pinned dependency change, run
 `BuildSupport/bindings.sh`, review the generated diff and commit it with the
 change. The script uses BoltFFI CLI 0.31.0, installing it into `.build-tools/`
 if needed. It runs the pinned app-core generator in `Generated/Core` with
-`BuildSupport/Bindings.lock`. CI runs `BuildSupport/bindings.sh --check` to
-catch stale interfaces without overwriting the committed files.
+`BuildSupport/Bindings.lock`. Run `BuildSupport/bindings.sh --check` to
+compare both generators with the committed files without overwriting them.
 
 When changing Yams, update the exact version in IdleKit, the package and
 Xcode workspace resolution files and the [license copy](Licenses/README.md).
+
+## macOS CI
+
+The [workflow](.github/workflows/macos.yml) runs Debug tests and Rust lint
+in parallel with the Release build on separate GitHub Macs. Both jobs must
+pass for **CI required** to succeed. Xcode still builds and signs the app,
+packages the XCFramework and verifies the release contents on every run.
+
+Each configuration can reuse `libidle_native.a` for the same toolchain,
+architecture, SDK, pinned dependencies, Rust sources and build settings.
+On a Debug miss, CI verifies the published BoltFFI CLI against its pinned
+checksum and runs `BuildSupport/bindings.sh --check`. A hit requires the
+exact input key and matching file hashes for the archive and the generated
+interfaces in Git. A missing or inconsistent entry triggers a rebuild.
+
+Only successful jobs on pushes to `main` save caches. Pull requests restore
+them read-only. GitHub also stores Cargo downloads, Clippy dependencies,
+sccache objects, SwiftPM repositories and Xcode’s compiler cache. The
+compiler caches can reuse individual results across source changes. To
+invalidate a cache family, bump its prefix in
+[cache-keys.sh](.github/ci/cache-keys.sh).
 
 ## Storage and permissions
 
