@@ -12,3 +12,5 @@ These upstream copies cover crates that omit license files and libraries include
 - [rustc_lexer](https://raw.githubusercontent.com/rust-lang/rust/060fe88610ff8bad0e687a819bcb705fe988412a/LICENSE-MIT)
 - [serde-runtime](https://raw.githubusercontent.com/novifinancial/serde-reflection/e5cd3c3b3f3acf908a06c39ff36868ead18958ce/LICENSE-APACHE)
 - [simd](https://raw.githubusercontent.com/Nugine/simd/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE)
+
+The [Yams 6.4.1 license](https://github.com/jpsim/Yams/blob/6.4.1/LICENSE) is copied here so notice generation works with Xcode and SwiftPM checkout layouts. Update it when changing the Yams pin.

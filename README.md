@@ -4,37 +4,84 @@ Idle is a local SwiftUI client for editing product specs, reviewing Git and agen
 history, and continuing conversations. Editing and history work offline.
 Conversations use a connection you test and explicitly select.
 
-## Build and run
+## Open in Xcode
 
 Use macOS 15 or later, Xcode with Swift 6, Git 2.29 or later with SHA-256
 repository support, Python 3.9 or later, and [rustup](https://rustup.rs).
-Run these commands from the root of this checkout.
 
-```sh
-Scripts/test.sh
-Scripts/build.sh release
-open .build/Idle.app
+1. Open [Idle.xcodeproj](Idle.xcodeproj). Choose **IdleMac** and **My Mac**.
+2. Press **⌘R** to run, or **⌘U** to test the app and its libraries.
+3. For a preview, open [Shell.swift](Apps/IdleMac/App/Shell.swift) and show the canvas.
+
+The project and shared scheme are checked in. Xcode resolves three local Swift
+packages and one external dependency, Yams. The first build fetches pinned
+Rust sources into `.deps/` and builds the static library with Rust 1.97.0.
+Allow several minutes and network access to GitHub, crates.io and the Rust
+toolchain servers. Bootstrap leaves modified dependency checkouts intact and
+reports a mismatch. XcodeGen and the BoltFFI CLI are only needed for maintenance.
+
+## Project layout
+
+```text
+Idle.xcodeproj                         Mac application and test scheme
+├── Apps/IdleMac                       Window, navigation, features and settings
+│   ├── Packages/IdleUI                SwiftUI controls and artwork
+│   └── Packages/IdleKit               Workspace, conversations and spec editing
+│       ├── Yams                       YAML parsing
+│       └── Packages/IdleNative        Swift interface to the linked Rust code
+├── Native                             Rust adapter and pinned Cargo graph
+├── Tests/IdleMacTests                 Hosted Mac application tests
+├── BuildSupport                       Build scripts, inputs and generators
+└── Fixtures/Books                     Sample workspace
 ```
 
-Both scripts run `Scripts/bootstrap.sh`. On the first run it fetches public
-revisions of [EditChain](https://github.com/idleai/editchain),
-[host-tools](https://github.com/idleai/host-tools),
-[app-core](https://github.com/idleai/app-core) and
-[spec](https://github.com/idleai/spec) into `.deps/`. You can run bootstrap
-on its own to inspect the revisions. It stops if a checkout has local changes
-or a different revision. Move that directory aside before retrying.
+[IdleUI](Packages/IdleUI) can build independently of Rust on macOS and iOS.
+[IdleKit](Packages/IdleKit) and [IdleNative](Packages/IdleNative) currently
+target macOS. Git and local provider processes live in IdleKit’s
+[macOS directory](Packages/IdleKit/Sources/IdleKit/Platform/macOS).
+The app uses IdleKit’s client types and never imports the generated bindings.
 
-The first build needs internet access to GitHub, crates.io and the Rust
-toolchain servers. The repository selects Rust 1.97.0 and installs BoltFFI
-CLI 0.31.0 in `.build-tools/` if needed. The Rust and Swift lockfiles specify
-the package versions. No private workspace, API key or provider account is
-required. Tests use temporary folders, a real Git repository, the native
-helper, local Python processes and a loopback HTTP server.
+IdleKit’s Bridge actor owns the app-core shell, handles typed effects and
+tracks continuation IDs. IdleNative checks protocol 15 and handles the binary
+format. The **BuildRust** target produces one `libidle_native.a` containing
+app-core, host-tools, EditChain and the spec validator. A per-checkout file
+lock serializes local history access. Git and agents still run as external
+programs. The linked validator checks each product in a staged copy before
+the app writes a reviewed change.
 
-For development run `Scripts/build.sh debug`. Both modes sign the app and
-its two helpers locally. This bundle has no Developer ID signature or
-notarization. Quit Idle before replacing the bundle. Use the scripts to
-package the helpers, generated bindings and license notices.
+## Command line
+
+These commands use the shared scheme and local signing for the build Mac.
+The resulting app has no Developer ID signature or notarization.
+
+```sh
+BuildSupport/test.sh
+BuildSupport/build.sh debug
+open .build/Xcode/Build/Products/Debug/Idle.app
+BuildSupport/build.sh release
+open .build/Xcode/Build/Products/Release/Idle.app
+```
+
+The test script also checks Rust formatting and Clippy. The Xcode integration
+test target compiles the IdleKit and IdleNative tests with an explicit dependency on
+**BuildRust**, so the first test run waits for the archive. The IdleUI tests run
+independently under the same scheme. Tests use temporary
+folders, Git, local Python processes and a loopback server. They need no
+provider account or private workspace.
+
+For standalone package development, build the archive once and pass its
+directory to the Swift linker. Rerun the native build after Rust changes.
+
+```sh
+swift test --package-path Packages/IdleUI
+BuildSupport/native.sh
+swift test --package-path Packages/IdleNative -Xlinker -L"$PWD/Generated/Link"
+swift test --package-path Packages/IdleKit -Xlinker -L"$PWD/Generated/Link"
+```
+
+The release script also packages the same library and its C module in
+`IdleNative.xcframework` beside the app. It contains one macOS slice for the
+build architecture.
 
 ## Try the app
 
@@ -46,19 +93,28 @@ package the helpers, generated bindings and license notices.
 - Choose **Activity → All Activity**. **⌘F** searches the history. Select a row and press **Space** to inspect the recorded document. The inspector links to related records and the original Git revision.
 - Use **Workspace Settings → Import EditChain snapshot** to copy one stationary archive into a checkout. Select its directory of numbered `.eclog` segments with any associated `blobs/`. Allow enough space for the copy and index. Imported sessions are read-only. Import does not open a provider connection.
 
-## Runtime boundaries
+## Maintaining the project
 
-| Layer | Responsibility |
-| --- | --- |
-| SwiftUI in `Sources/IdleMac` | Mac window, sheets, keyboard, marked text, navigation and editor. |
-| `Sources/IdleKit` | Checkout identity, spec discovery and validation, provider adapters and the actor driving the generated app-core protocol. |
-| `.deps/app-core` | Shared Crux session and workspace state, timeline navigation, typed effects and continuation IDs. The app checks protocol 15 before dispatching. |
-| `Native` | Local effect adapter. One child process per request, serialized by checkout. No listening server. |
-| `.deps/host-tools` | Bound history service, indexed timeline queries, Git documents and exact content previews. |
-| `.deps/editchain` | Append-only operations, relationships, content blobs and indexes. Saved records reference the Git revision observed when accepted. |
-| `.deps/spec` | The bundled spec command validates a staged copy before a reviewed write. |
+Edit [project.yml](project.yml) for app targets and the shared scheme.
+Regenerate with `xcodegen generate` (tested with XcodeGen 2.47.0) and commit
+the project and scheme. Each local package owns its own `Package.swift`.
+Keep the [native inputs](BuildSupport/NativeInputs.xcfilelist) and
+[resource inputs](BuildSupport/ResourceInputs.xcfilelist) up to date when
+changing native sources or license files.
 
-The binding script stages the pinned app-core sources in `Generated/Core` and applies the same local Cargo overrides as the native helper. The generated project uses `Scripts/Bindings.lock` to resolve the patched dependency graph. Rerun the script after changing Rust contracts. The app links the generated Rust library statically.
+SwiftPM needs the Swift and C interfaces when resolving the packages, before
+Xcode executes any build scripts. Those generated sources live in
+`Packages/IdleNative/Sources`. Compiled binaries stay outside Git.
+
+After a Rust interface or pinned dependency change, run
+`BuildSupport/bindings.sh`, review the generated diff and commit it with the
+change. The script uses BoltFFI CLI 0.31.0, installing it into `.build-tools/`
+if needed. It runs the pinned app-core generator in `Generated/Core` with
+`BuildSupport/Bindings.lock`. CI runs `BuildSupport/bindings.sh --check` to
+catch stale interfaces without overwriting the committed files.
+
+When changing Yams, update the exact version in IdleKit, the package and
+Xcode workspace resolution files and the [license copy](Licenses/README.md).
 
 ## Storage and permissions
 

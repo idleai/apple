@@ -1,0 +1,123 @@
+name: Idle
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  groupOrdering:
+    - order: [Apps, Packages, Tests, Native, BuildSupport, Fixtures, Products]
+    - pattern: IdleMac
+      order: [App, Navigation, Features, Settings, Resources]
+packages:
+  IdleKit:
+    path: Packages/IdleKit
+  IdleNative:
+    path: Packages/IdleNative
+  IdleUI:
+    path: Packages/IdleUI
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    ARCHS: $(NATIVE_ARCH_ACTUAL)
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+fileGroups:
+  - BuildSupport
+  - Fixtures
+  - Native/src
+  - Native/Cargo.toml
+  - Native/Cargo.lock
+  - Native/boltffi.toml
+aggregateTargets:
+  BuildRust:
+    settings:
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+    buildScripts:
+      - name: Build the Rust static library
+        shell: /bin/bash
+        script: |
+          set -euo pipefail
+          BuildSupport/native.sh
+        inputFileLists:
+          - $(SRCROOT)/BuildSupport/NativeInputs.xcfilelist
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/libidle_native.a
+targets:
+  IdleMac:
+    type: application
+    platform: macOS
+    productName: Idle
+    dependencies:
+      - target: BuildRust
+      - package: IdleKit
+      - package: IdleUI
+    sources:
+      - Apps/IdleMac
+      - path: LICENSE
+        group: Apps/IdleMac/Resources
+        buildPhase: resources
+    postBuildScripts:
+      - name: Prepare app icon and license notices
+        script: BuildSupport/resources.sh
+        inputFileLists:
+          - $(SRCROOT)/BuildSupport/ResourceInputs.xcfilelist
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Idle.icns
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ThirdPartyNotices.txt
+    settings:
+      base:
+        PRODUCT_NAME: Idle
+        PRODUCT_MODULE_NAME: IdleMac
+        PRODUCT_BUNDLE_IDENTIFIER: ai.idle.mac
+        INFOPLIST_FILE: Apps/IdleMac/Resources/Info.plist
+        ENABLE_PREVIEWS: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+      configs:
+        Release:
+          DEPLOYMENT_POSTPROCESSING: YES
+          STRIP_INSTALLED_PRODUCT: YES
+  # SwiftPM test bundles cannot depend on an Xcode aggregate target. Build the
+  # same test sources together here so linking always waits for the Rust archive.
+  IdleIntegrationTests:
+    type: bundle.unit-test
+    platform: macOS
+    dependencies:
+      - target: BuildRust
+      - package: IdleKit
+      - package: IdleNative
+    sources:
+      - path: Packages/IdleKit/Tests/IdleKitTests
+        createIntermediateGroups: false
+        group: Tests
+      - path: Packages/IdleNative/Tests/IdleNativeTests
+        createIntermediateGroups: false
+        group: Tests
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: ai.idle.IdleIntegrationTests
+  IdleMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/IdleMacTests]
+    dependencies:
+      - target: IdleMac
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: ai.idle.IdleMacTests
+schemes:
+  IdleMac:
+    build:
+      targets:
+        IdleMac: all
+        IdleMacTests: [test]
+        IdleIntegrationTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - IdleMacTests
+        - IdleIntegrationTests
+        - package: IdleUI/IdleUITests
+    archive:
+      config: Release

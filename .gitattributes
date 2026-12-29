@@ -1,0 +1,5 @@
+# Generated Swift and C API snapshots are verified by BuildSupport/bindings.sh.
+Packages/IdleNative/Sources/IdleNative/Generated/** linguist-generated=true
+Packages/IdleNative/Sources/AppCoreBindings/*.swift linguist-generated=true
+Packages/IdleNative/Sources/AppCoreBindingsFFI/boltffi.h linguist-generated=true
+Packages/IdleNative/Sources/Serde/** linguist-generated=true
