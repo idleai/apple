@@ -18,3 +18,8 @@ The [Yams 6.4.1 license](https://github.com/jpsim/Yams/blob/6.4.1/LICENSE) is co
 The [MSAL 2.19.2 MIT notice](https://github.com/AzureAD/microsoft-authentication-library-for-objc/blob/2.19.2/MSAL/src/public/MSALPublicClientApplication.h) ships with the pinned macOS SDK. Update it with the project and workspace pins.
 
 The Apache 2.0 text comes from the pinned Microsoft vscode-russh checkout. It covers the Apache-licensed SSH packages, the Apache option for yasna and [OpenSSL 3](https://github.com/openssl/openssl/blob/openssl-3.5/LICENSE.txt).
+
+The [objc2 workspace notice](https://github.com/madsmtm/objc2/blob/b4167b582b2f75f9a1be75495c41b765344fd03c/LICENSE.md)
+covers block2, objc2, objc2-encode, objc2-core-foundation and objc2-foundation.
+Their pinned revisions share the same upstream notice. The copy includes
+the [MIT terms](https://spdx.org/licenses/MIT.html) referenced by the project.

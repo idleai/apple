@@ -11,6 +11,7 @@ $(SRCROOT)/Licenses/facet_generate.txt
 $(SRCROOT)/Licenses/jsonschema.txt
 $(SRCROOT)/Licenses/libyaml.txt
 $(SRCROOT)/Licenses/mutants.txt
+$(SRCROOT)/Licenses/objc2.txt
 $(SRCROOT)/Licenses/rustc_lexer.txt
 $(SRCROOT)/Licenses/serde-runtime.txt
 $(SRCROOT)/Licenses/simd.txt

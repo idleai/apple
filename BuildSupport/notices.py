@@ -16,6 +16,7 @@ COPIES = {
     "rust-lang/rust": "rustc_lexer",
     "Stranger6667/jsonschema": "jsonschema",
     "Nugine/simd": "simd",
+    "madsmtm/objc2": "objc2",
 }
 
 
@@ -27,7 +28,7 @@ def crates(directory, package, host):
 
     # Metadata includes optional and development packages. Keep the normal
     # dependency tree for each product, including its procedural macros.
-    tree = cargo("tree", "-p", package, "--edges", "normal", "--prefix", "none")
+    tree = cargo("tree", "-p", package, "--target", host, "--edges", "normal", "--prefix", "none")
     selected = {tuple(line.split()[:2]) for line in tree.splitlines()}
     metadata = json.loads(cargo("metadata", "--format-version=1", "--filter-platform", host))
     for item in metadata["packages"]:
