@@ -23,6 +23,6 @@ checkout() {
 }
 
 checkout editchain 4b4990b202a3e045f428933bf326a58405f80697
-checkout host-tools ca0c0cf540f82c22864434e43fa95c39a7020224
+checkout host-tools 50b234c13de4e226bbb62aed94c2a7d7d31be2db
 checkout app-core 9eb63c96257d8829cc22f2be87d304c685b9f138
 checkout spec 69779473115da6705cd942c18ae904afb038db8f6cf0da1d2ba1f623ff849cbe sha256
