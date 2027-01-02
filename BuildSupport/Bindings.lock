@@ -857,7 +857,7 @@ checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
 name = "idle-history"
-version = "0.7.1"
+version = "0.7.5"
 dependencies = [
  "editchain-core",
  "facet",
@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "idle-history-native"
-version = "0.7.1"
+version = "0.7.5"
 dependencies = [
  "editchain-core",
  "editchain-engine",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "idle-protocol"
-version = "0.7.1"
+version = "0.7.5"
 dependencies = [
  "facet",
  "serde",

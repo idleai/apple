@@ -14,3 +14,7 @@ These upstream copies cover crates that omit license files and libraries include
 - [simd](https://raw.githubusercontent.com/Nugine/simd/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE)
 
 The [Yams 6.4.1 license](https://github.com/jpsim/Yams/blob/6.4.1/LICENSE) is copied here so notice generation works with Xcode and SwiftPM checkout layouts. Update it when changing the Yams pin.
+
+The [MSAL 2.19.2 MIT notice](https://github.com/AzureAD/microsoft-authentication-library-for-objc/blob/2.19.2/MSAL/src/public/MSALPublicClientApplication.h) ships with the pinned macOS SDK. Update it with the project and workspace pins.
+
+The Apache 2.0 text comes from the pinned Microsoft vscode-russh checkout. It covers the Apache-licensed SSH packages, the Apache option for yasna and [OpenSSL 3](https://github.com/openssl/openssl/blob/openssl-3.5/LICENSE.txt).

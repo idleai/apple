@@ -12,7 +12,11 @@ let package = Package(
         .target(
             name: "IdleNative",
             dependencies: ["AppCoreBindings", "Serde"],
-            linkerSettings: [.linkedLibrary("idle_native"), .linkedFramework("Security")]),
+            linkerSettings: [
+                .linkedLibrary("idle_native"),
+                .linkedFramework("Security"),
+                .linkedFramework("SystemConfiguration"),
+            ]),
         .testTarget(name: "IdleNativeTests", dependencies: ["IdleNative"]),
     ],
     swiftLanguageModes: [.v5]

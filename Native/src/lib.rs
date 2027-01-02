@@ -6,6 +6,7 @@ pub use ffi::{AppCore, BindingError};
 mod archive;
 mod document;
 mod journal;
+mod pilot;
 mod sessions;
 mod validation;
 
@@ -164,4 +165,45 @@ fn execute(
         return Err("Unknown host request".into());
     };
     Ok(reply)
+}
+
+/// Receive only claims verified by the trusted platform sign-in adapter.
+#[boltffi::export]
+pub fn begin_pilot(
+    root: String,
+    tenant: String,
+    client: String,
+    issuer: String,
+    subject: String,
+    expires: u64,
+) -> Result<bool, BindingError> {
+    on_worker(|| {
+        pilot::start(
+            std::path::Path::new(&root),
+            pilot::Login {
+                tenant,
+                client,
+                issuer,
+                subject,
+                expires,
+            },
+        )
+        .map_err(|_| failure("The workspace login was refused.".into()))?;
+        Ok(true)
+    })
+}
+
+/// Retire all account windows before clearing the platform cache.
+#[boltffi::export]
+pub fn end_pilot() -> Result<bool, BindingError> {
+    on_worker(|| {
+        pilot::end().map_err(|_| failure("Check the local workspace audit journal.".into()))?;
+        Ok(true)
+    })
+}
+
+/// Dispatch only the authenticated member subset of the host contract.
+#[boltffi::export]
+pub fn pilot_member(input: &[u8]) -> Result<Vec<u8>, BindingError> {
+    on_worker(|| pilot::dispatch(input).map_err(|error| failure(error.to_string())))
 }

@@ -25,7 +25,7 @@ mkdir -p "$stage"
 rsync -a --delete .deps/app-core/crates/ "$stage/crates/"
 rsync -a .deps/app-core/{Cargo.toml,README.md,rust-toolchain.toml,.cargo} "$stage/"
 cp BuildSupport/Bindings.lock "$stage/Cargo.lock"
-sed -n '/^\[patch.idle-host-tools\]/,$p' Native/Cargo.toml | sed '/^editchain-git =/d; s|\.\./.deps/|../../.deps/|g' >> "$stage/Cargo.toml"
+sed -n '/^\[patch.idle-host-tools\]/,$p' Native/Cargo.toml | sed '/^editchain-git =/d; /^editchain-sync =/d; /^\[patch.crates-io\]/,$d; s|\.\./.deps/|../../.deps/|g' >> "$stage/Cargo.toml"
 (cd "$stage" && cargo run --locked -p app-core --features typegen --bin codegen -- dist/types)
 
 (cd Native && boltffi --cargo-arg=--locked generate swift)

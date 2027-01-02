@@ -1,11 +1,30 @@
+import Combine
 import SwiftUI
 
 @main
 struct IdleApp: App {
     @StateObject private var window = Workspace()
+    @StateObject private var pilot = PilotSession.live()
     var body: some Scene {
         Window("Idle", id: "idle") {
-            Shell().environmentObject(window)
+            Shell().environmentObject(window).environmentObject(pilot)
+                .sheet(isPresented: $pilot.showingAccount) { WorkspaceAccount(pilot: pilot) }
+                .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+                    .receive(on: RunLoop.main)) { _ in
+                    pilot.recheck(config: .managed, at: Date())
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    pilot.recheck(config: .managed, at: Date())
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name.NSSystemClockDidChange)) { _ in
+                    pilot.recheck(config: .managed, at: Date())
+                }
+                .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+                    pilot.recheck(config: .managed, at: Date())
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    pilot.signOut()
+                }
                 .frame(minWidth: 680, minHeight: 510)
                 .onAppear {
                     // Hosted tests must never reopen the user’s recent workspace.
@@ -35,6 +54,10 @@ struct IdleApp: App {
                     window.welcome = false
                     window.navigate(.settings)
                 }.keyboardShortcut(",").disabled(window.checkout == nil)
+                if pilot.phase != .local {
+                    Button("Workspace Account…") { pilot.showingAccount = true }
+                        .disabled(window.panel != nil)
+                }
                 Button("Show Welcome") {
                     window.welcome = true
                     window.tour = false

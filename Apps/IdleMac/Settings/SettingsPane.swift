@@ -3,12 +3,18 @@ import SwiftUI
 
 struct SettingsPane: View {
     @EnvironmentObject var w: Workspace
+    @EnvironmentObject var pilot: PilotSession
     var body: some View {
         Form {
             Section("Workspace") {
                 LabeledContent("Folder", value: w.folder?.path ?? "")
                 LabeledContent("Branch", value: w.checkout?.branch ?? "")
-                LabeledContent("Member", value: NSFullUserName())
+                if pilot.phase == .local {
+                    LabeledContent("Member", value: NSFullUserName())
+                } else {
+                    LabeledContent("Mac user", value: NSFullUserName())
+                    Button("Workspace Account…") { pilot.showingAccount = true }
+                }
                 Button("Change workspace…") { w.panel = .switcher }
                 Button("Show Welcome") {
                     w.welcome = true

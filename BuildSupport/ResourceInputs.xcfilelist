@@ -2,6 +2,8 @@ $(SRCROOT)/BuildSupport/resources.sh
 $(SRCROOT)/BuildSupport/icon.swift
 $(SRCROOT)/BuildSupport/notices.py
 $(SRCROOT)/Idle.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+$(SRCROOT)/Licenses/Apache-2.0.txt
+$(SRCROOT)/Licenses/MSAL.txt
 $(SRCROOT)/Licenses/Yams.txt
 $(SRCROOT)/Licenses/boltffi.txt
 $(SRCROOT)/Licenses/facet.txt

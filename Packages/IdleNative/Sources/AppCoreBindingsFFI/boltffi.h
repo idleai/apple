@@ -140,6 +140,9 @@ FfiBuf_u8 boltffi_method_class_idle_native_ffi_app_core_handle_response(uint64_t
 FfiBuf_u8 boltffi_method_class_idle_native_ffi_app_core_view(uint64_t receiver, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_function_idle_native_execute_host(const uint8_t *command_ptr, uintptr_t command_len, const uint8_t *storage_ptr, uintptr_t storage_len, const uint8_t *checkout_ptr, uintptr_t checkout_len, bool connected, const uint8_t *input_ptr, uintptr_t input_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_function_idle_native_validate_spec(const uint8_t *path_ptr, uintptr_t path_len, FfiBuf_u8 *return_out);
+FfiBuf_u8 boltffi_function_idle_native_begin_pilot(const uint8_t *root_ptr, uintptr_t root_len, const uint8_t *tenant_ptr, uintptr_t tenant_len, const uint8_t *client_ptr, uintptr_t client_len, const uint8_t *issuer_ptr, uintptr_t issuer_len, const uint8_t *subject_ptr, uintptr_t subject_len, uint64_t expires, bool *return_out);
+FfiBuf_u8 boltffi_function_idle_native_end_pilot(bool *return_out);
+FfiBuf_u8 boltffi_function_idle_native_pilot_member(const uint8_t *input_ptr, uintptr_t input_len, FfiBuf_u8 *return_out);
 
 #ifdef __cplusplus
 }

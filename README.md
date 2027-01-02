@@ -7,14 +7,15 @@ Conversations use a connection you test and explicitly select.
 ## Open in Xcode
 
 Use macOS 15 or later, Xcode with Swift 6, Git 2.29 or later with SHA-256
-repository support, Python 3.9 or later, and [rustup](https://rustup.rs).
+repository support, Python 3.9 or later, Perl, Make and [rustup](https://rustup.rs).
+The native transport builds a pinned copy of OpenSSL for static linking.
 
 1. Open [Idle.xcodeproj](Idle.xcodeproj). Choose **IdleMac** and **My Mac**.
 2. Press **⌘R** to run, or **⌘U** to test the app and its libraries.
 3. For a preview, open [Shell.swift](Apps/IdleMac/App/Shell.swift) and show the canvas.
 
 The project and shared scheme are checked in. Xcode resolves three local Swift
-packages and one external dependency, Yams. The first build fetches pinned
+packages and two pinned external dependencies, Yams and MSAL. The first build fetches pinned
 Rust sources into `.deps/` and builds the static library with Rust 1.97.0.
 Allow several minutes and network access to GitHub, crates.io and the Rust
 toolchain servers. Bootstrap leaves modified dependency checkouts intact and
@@ -25,6 +26,7 @@ reports a mismatch. XcodeGen and the BoltFFI CLI are only needed for maintenance
 ```text
 Idle.xcodeproj                         Mac application and test scheme
 ├── Apps/IdleMac                       Window, navigation, features and settings
+│   ├── MSAL                          Optional Entra workspace sign-in on macOS
 │   ├── Packages/IdleUI                SwiftUI controls and artwork
 │   └── Packages/IdleKit               Workspace, conversations and spec editing
 │       ├── Yams                       YAML parsing
@@ -115,6 +117,13 @@ catch stale interfaces without overwriting the committed files.
 
 When changing Yams, update the exact version in IdleKit, the package and
 Xcode workspace resolution files and the [license copy](Licenses/README.md).
+
+## Optional workspace account pilot
+
+The app starts locally. A managed Mac can opt in to [Microsoft Entra
+workspace sign-in](EntraPilot.md). This adds **Idle → Workspace Account…**
+and the same control in Workspace Settings. Coding agents keep their own
+sign-in and permissions.
 
 ## Storage and permissions
 
