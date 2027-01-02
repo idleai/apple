@@ -187,6 +187,78 @@ public func validateSpec(path: String) throws -> String {
     }
 }
 
+/// Receive only claims verified by the trusted platform sign-in adapter.
+public func beginPilot(
+    root: String,
+    tenant: String,
+    client: String,
+    issuer: String,
+    subject: String,
+    expires: UInt64
+) throws -> Bool {
+    let boltffiRootBytes = boltffiEncode { boltffiRootWriter in boltffiRootWriter.writeString(root) }
+    return try boltffiRootBytes.withUnsafeBufferPointer { boltffiRootBuffer in
+        let boltffiTenantBytes = boltffiEncode { boltffiTenantWriter in boltffiTenantWriter.writeString(tenant) }
+        return try boltffiTenantBytes.withUnsafeBufferPointer { boltffiTenantBuffer in
+            let boltffiClientBytes = boltffiEncode { boltffiClientWriter in boltffiClientWriter.writeString(client) }
+            return try boltffiClientBytes.withUnsafeBufferPointer { boltffiClientBuffer in
+                let boltffiIssuerBytes = boltffiEncode { boltffiIssuerWriter in boltffiIssuerWriter.writeString(issuer) }
+                return try boltffiIssuerBytes.withUnsafeBufferPointer { boltffiIssuerBuffer in
+                    let boltffiSubjectBytes = boltffiEncode { boltffiSubjectWriter in boltffiSubjectWriter.writeString(subject) }
+                    return try boltffiSubjectBytes.withUnsafeBufferPointer { boltffiSubjectBuffer in
+                        var boltffiResult: Bool = Bool()
+                        let boltffiError = boltffi_function_idle_native_begin_pilot(
+                            boltffiRootBuffer.baseAddress!,
+                            UInt(boltffiRootBuffer.count),
+                            boltffiTenantBuffer.baseAddress!,
+                            UInt(boltffiTenantBuffer.count),
+                            boltffiClientBuffer.baseAddress!,
+                            UInt(boltffiClientBuffer.count),
+                            boltffiIssuerBuffer.baseAddress!,
+                            UInt(boltffiIssuerBuffer.count),
+                            boltffiSubjectBuffer.baseAddress!,
+                            UInt(boltffiSubjectBuffer.count),
+                            expires,
+                            &boltffiResult
+                        )
+                        if boltffiError.ptr != nil || Int(boltffiError.len) != 0 {
+                            defer { boltffi_free_buf(boltffiError) }
+                            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in BindingError.decode(from: &boltffiErrorReader) }
+                        }
+                        return boltffiResult
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Retire all account windows before clearing the platform cache.
+public func endPilot() throws -> Bool {
+    var boltffiResult: Bool = Bool()
+    let boltffiError = boltffi_function_idle_native_end_pilot(&boltffiResult)
+    if boltffiError.ptr != nil || Int(boltffiError.len) != 0 {
+        defer { boltffi_free_buf(boltffiError) }
+        throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in BindingError.decode(from: &boltffiErrorReader) }
+    }
+    return boltffiResult
+}
+
+/// Dispatch only the authenticated member subset of the host contract.
+public func pilotMember(input: Data) throws -> Data {
+    let boltffiInputBytes = boltffiEncode { boltffiInputWriter in boltffiInputWriter.writeBytes(input) }
+    return try boltffiInputBytes.withUnsafeBufferPointer { boltffiInputBuffer in
+        var boltffiResult: FfiBuf_u8 = FfiBuf_u8()
+        let boltffiError = boltffi_function_idle_native_pilot_member(boltffiInputBuffer.baseAddress!, UInt(boltffiInputBuffer.count), &boltffiResult)
+        if boltffiError.ptr != nil || Int(boltffiError.len) != 0 {
+            defer { boltffi_free_buf(boltffiError) }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in BindingError.decode(from: &boltffiErrorReader) }
+        }
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in boltffiReader.readBytes() }
+    }
+}
+
 @usableFromInline struct WireReader {
     @usableFromInline let data: Data
     @usableFromInline var position: Int

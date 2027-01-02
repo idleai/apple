@@ -3,7 +3,15 @@
 <plist version="1.0">
 <dict>
  <key>CFBundleExecutable</key><string>Idle</string>
- <key>CFBundleIdentifier</key><string>ai.idle.mac</string>
+ <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+ <key>CFBundleURLTypes</key>
+ <array>
+  <dict>
+   <key>CFBundleTypeRole</key><string>Editor</string>
+   <key>CFBundleURLSchemes</key>
+   <array><string>msauth.$(PRODUCT_BUNDLE_IDENTIFIER)</string></array>
+  </dict>
+ </array>
  <key>CFBundleIconFile</key><string>Idle</string>
  <key>CFBundleName</key><string>Idle</string>
  <key>CFBundleDisplayName</key><string>Idle</string>

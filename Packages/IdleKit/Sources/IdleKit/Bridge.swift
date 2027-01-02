@@ -21,7 +21,14 @@ public struct Checkout: Hashable {
     public let branch: String
     public let id: String
     public let directory: URL
+    let head: Head?
+
     public init(folder: URL, branch: String, storage: URL) {
+        self.init(folder: folder, branch: branch, storage: storage, head: nil)
+    }
+
+    init(folder: URL, branch: String, storage: URL, head: Head?) {
+        self.head = head
         let root = folder.standardizedFileURL.resolvingSymlinksInPath()
         self.folder = root
         self.branch = branch
@@ -121,11 +128,13 @@ public actor Bridge {
     }
 
     private func dispatch(_ event: IdleNative.Event) throws {
+        try checkout.checkSelection()
         try consume(core.send(event))
     }
 
     private func read() throws -> ViewModel {
         let model = try core.read()
+        try checkout.checkSelection()
         if case .failed(let error) = model.sessions.load { throw IdleError(error.message) }
         if let error = model.sessions.actionError { throw IdleError(error.message) }
         return model
@@ -150,6 +159,7 @@ public actor Bridge {
     }
 
     public func refresh(connected: Bool? = nil) throws -> ViewModel {
+        try checkout.checkSelection()
         if let connected { self.connected = connected }
         if let id = watch {
             watch = nil
@@ -224,7 +234,11 @@ public actor Bridge {
     }
 
     public func documents(_ row: TimelineRow, target: OpenTarget? = nil) throws -> [Document] {
+        try checkout.checkSelection()
         let query = Query(chain: checkout.id, action: .openAt(address: row.address, target: target ?? row.open))
-        return try JSONDecoder().decode([Document].self, from: host("document", Data(query.bincodeSerialize())))
+        let data = try host("document", Data(query.bincodeSerialize()))
+        let documents = try JSONDecoder().decode([Document].self, from: data)
+        try checkout.checkSelection()
+        return documents
     }
 }

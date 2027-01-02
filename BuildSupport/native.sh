@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 root="$PWD"
 export PATH="$root/.build-tools/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export MACOSX_DEPLOYMENT_TARGET=15.0
+# Include the SSH transport's OpenSSL archives in libidle_native.a for Swift consumers.
+export OPENSSL_STATIC=1
 case "${CONFIGURATION:-Debug}" in
     Debug) profile=dev; mode=debug ;;
     Release) profile=release; mode=release ;;

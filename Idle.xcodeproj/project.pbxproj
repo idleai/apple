@@ -59,6 +59,12 @@
 		DA1850185E27CD6C35A711E3 /* HistoryIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A211DFB56D740CECAF7B369C /* HistoryIntegrationTests.swift */; };
 		FC3E1CD5F866DD0FAFC8E18A /* SpecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D913E133361721F43914278 /* SpecTests.swift */; };
 		FE7ED110CF6F2AC960DF26A4 /* WorkBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C691A15F70D9005CE0228F8F /* WorkBoard.swift */; };
+		2C8CF901964027B2C73F71F2 /* PilotSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27252037656240069BD1DF4 /* PilotSession.swift */; };
+		8ECD98138B92CAC9C4D587E1 /* PilotBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 747735467E44948E1B4EBC3C /* PilotBridge.swift */; };
+		19A14F4216CED1E381D2A0E1 /* MSALPilot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F3DF03B9C1AF6B43E5BC552 /* MSALPilot.swift */; };
+		B9BE54BA814DC2C5DE33B6A1 /* WorkspaceAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16296A1519B287FDCD6E2CD0 /* WorkspaceAccount.swift */; };
+		054721B68FC18DA0F6CE9C21 /* PilotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF31B69BF2D7DCF7D75E65D7 /* PilotTests.swift */; };
+		FA28131D9436D6ADDAAF9B81 /* MSAL in Frameworks */ = {isa = PBXBuildFile; productRef = 66D6B2C2A7D24C544D398DF8 /* MSAL */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -151,6 +157,11 @@
 		F15BC2C91F905989911FB6A3 /* bootstrap.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = bootstrap.sh; sourceTree = "<group>"; };
 		F91EBCEE553D41E291EC6177 /* Overview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overview.swift; sourceTree = "<group>"; };
 		FF6FE471ED59F6D8D68DE93D /* IdleNative */ = {isa = PBXFileReference; lastKnownFileType = folder; name = IdleNative; path = Packages/IdleNative; sourceTree = SOURCE_ROOT; };
+		E27252037656240069BD1DF4 /* PilotSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PilotSession.swift; sourceTree = "<group>"; };
+		747735467E44948E1B4EBC3C /* PilotBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PilotBridge.swift; sourceTree = "<group>"; };
+		3F3DF03B9C1AF6B43E5BC552 /* MSALPilot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MSALPilot.swift; sourceTree = "<group>"; };
+		16296A1519B287FDCD6E2CD0 /* WorkspaceAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceAccount.swift; sourceTree = "<group>"; };
+		BF31B69BF2D7DCF7D75E65D7 /* PilotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PilotTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -169,6 +180,7 @@
 			files = (
 				8CD3930D38C7934496B03AE0 /* IdleKit in Frameworks */,
 				A0C2F553111B8A48F96E865A /* IdleUI in Frameworks */,
+				FA28131D9436D6ADDAAF9B81 /* MSAL in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -180,6 +192,9 @@
 			children = (
 				7F0121A71763E67C185B57F9 /* Colors.swift */,
 				124D7A571DE05055F541676E /* IdleApp.swift */,
+				3F3DF03B9C1AF6B43E5BC552 /* MSALPilot.swift */,
+				747735467E44948E1B4EBC3C /* PilotBridge.swift */,
+				E27252037656240069BD1DF4 /* PilotSession.swift */,
 				88FEB1A9BAAC12767FB81B10 /* Shell.swift */,
 			);
 			path = App;
@@ -327,6 +342,7 @@
 			children = (
 				AD761C904F2715BB5141A006 /* ProviderSheet.swift */,
 				1B4BCE52CE028FE869A82A14 /* SettingsPane.swift */,
+				16296A1519B287FDCD6E2CD0 /* WorkspaceAccount.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -414,6 +430,7 @@
 			isa = PBXGroup;
 			children = (
 				1EC3BCCA110B8FF73FC7A31A /* ApplicationTests.swift */,
+				BF31B69BF2D7DCF7D75E65D7 /* PilotTests.swift */,
 				1B03EFA730D8A78229D2CBE5 /* WorkspaceTests.swift */,
 			);
 			path = IdleMacTests;
@@ -516,6 +533,7 @@
 			packageProductDependencies = (
 				1E7FDE11833AAED1683DB86D /* IdleKit */,
 				06C53D5B47A4F1DF18D270BB /* IdleUI */,
+				66D6B2C2A7D24C544D398DF8 /* MSAL */,
 			);
 			productName = IdleMac;
 			productReference = 1EFF8646E0CA7A8253FBF6D4 /* Idle.app */;
@@ -554,6 +572,7 @@
 			mainGroup = 870E214C20280982094415B5;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				EB1E70C0D67C65B1055DF2F3 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */,
 				20F756A74F2B16B05DFC33F0 /* XCLocalSwiftPackageReference "Packages/IdleKit" */,
 				4A0A3B1E0C0D3260B95AF313 /* XCLocalSwiftPackageReference "Packages/IdleNative" */,
 				2466B09BC9E4B013D01C7C7E /* XCLocalSwiftPackageReference "Packages/IdleUI" */,
@@ -632,6 +651,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				18204E6D6A67950B95130BAB /* ApplicationTests.swift in Sources */,
+				054721B68FC18DA0F6CE9C21 /* PilotTests.swift in Sources */,
 				A834CCB15D14E89345D37465 /* WorkspaceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -649,6 +669,9 @@
 				D373BEB5409246153106CC94 /* GoalSheet.swift in Sources */,
 				5258361D3ABB302F1A0102E9 /* GraphCell.swift in Sources */,
 				25ABECEE264EEE820693BB78 /* IdleApp.swift in Sources */,
+				19A14F4216CED1E381D2A0E1 /* MSALPilot.swift in Sources */,
+				8ECD98138B92CAC9C4D587E1 /* PilotBridge.swift in Sources */,
+				2C8CF901964027B2C73F71F2 /* PilotSession.swift in Sources */,
 				380A5254BEB4521BF3451D7B /* Inspector.swift in Sources */,
 				7E7C23C0DD9A1195D818700C /* NewSessionSheet.swift in Sources */,
 				5324B068CC2953EC0E7A240B /* Overview.swift in Sources */,
@@ -657,6 +680,7 @@
 				5252C15BC5D39F9D1D9B9F46 /* Rail.swift in Sources */,
 				8450518B0593F1D374A3F754 /* ReviewSheet.swift in Sources */,
 				49775C9BADB5C65BB302D68A /* SettingsPane.swift in Sources */,
+				B9BE54BA814DC2C5DE33B6A1 /* WorkspaceAccount.swift in Sources */,
 				2C230B003E2F09E7B97FB64E /* Shell.swift in Sources */,
 				8E37FB6CAEC04E5885BCC68E /* SpecDetails.swift in Sources */,
 				45F660615E1AF8D4C7541AF4 /* SpecEditor.swift in Sources */,
@@ -786,6 +810,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				DEPLOYMENT_POSTPROCESSING = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Apps/IdleMac/Resources/Info.plist;
@@ -793,6 +818,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) -ObjC -framework AuthenticationServices";
 				PRODUCT_BUNDLE_IDENTIFIER = ai.idle.mac;
 				PRODUCT_MODULE_NAME = IdleMac;
 				PRODUCT_NAME = Idle;
@@ -872,6 +898,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Apps/IdleMac/Resources/Info.plist;
@@ -879,6 +906,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) -ObjC -framework AuthenticationServices";
 				PRODUCT_BUNDLE_IDENTIFIER = ai.idle.mac;
 				PRODUCT_MODULE_NAME = IdleMac;
 				PRODUCT_NAME = Idle;
@@ -1010,6 +1038,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		EB1E70C0D67C65B1055DF2F3 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/AzureAD/microsoft-authentication-library-for-objc.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.19.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		06C53D5B47A4F1DF18D270BB /* IdleUI */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -1026,6 +1065,11 @@
 		9E0002E2C3B5ECB6A68AC574 /* IdleKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = IdleKit;
+		};
+		66D6B2C2A7D24C544D398DF8 /* MSAL */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EB1E70C0D67C65B1055DF2F3 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */;
+			productName = MSAL;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

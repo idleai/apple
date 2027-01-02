@@ -16,6 +16,7 @@ COPIES = {
     "rust-lang/rust": "rustc_lexer",
     "Stranger6667/jsonschema": "jsonschema",
     "Nugine/simd": "simd",
+    "madsmtm/objc2": "objc2",
 }
 
 
@@ -27,7 +28,7 @@ def crates(directory, package, host):
 
     # Metadata includes optional and development packages. Keep the normal
     # dependency tree for each product, including its procedural macros.
-    tree = cargo("tree", "-p", package, "--edges", "normal", "--prefix", "none")
+    tree = cargo("tree", "-p", package, "--target", host, "--edges", "normal", "--prefix", "none")
     selected = {tuple(line.split()[:2]) for line in tree.splitlines()}
     metadata = json.loads(cargo("metadata", "--format-version=1", "--filter-platform", host))
     for item in metadata["packages"]:
@@ -47,6 +48,10 @@ def texts(item):
     if repo in {"idleai/app-core", "idleai/host-tools", "idleai/editchain", "idleai/spec"}:
         return [ROOT / ".deps" / repo.split("/")[1] / "LICENSE"]
     directory = Path(item["manifest_path"]).parent
+    if item["name"] in {"russh", "russh-keys", "russh-cryptovec", "yasna"} and "Apache-2.0" in item["license"]:
+        return [EXTRA / "Apache-2.0.txt"]
+    if item["name"] == "tunnels" and "microsoft/dev-tunnels" in (item["source"] or ""):
+        return [directory.parent / "LICENSE"]
     paths = []
     for entry in directory.iterdir():
         if entry.name.lower().startswith(("license", "copying", "copyright", "notice", "unlicense")):
@@ -79,12 +84,14 @@ def main(output):
         for path in texts(item):
             add(label, path)
 
-    pin = next(p for p in json.loads((ROOT / "Idle.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())["pins"]
-               if p["identity"] == "yams")
-    add("Yams " + pin["state"]["version"], EXTRA / "Yams.txt")
+    lock = ROOT / "Idle.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    versions = {pin["identity"]: pin["state"]["version"] for pin in json.loads(lock.read_text())["pins"]}
+    add("MSAL " + versions["microsoft-authentication-library-for-objc"], EXTRA / "MSAL.txt")
+    add("Yams " + versions["yams"], EXTRA / "Yams.txt")
     add("libyaml (bundled by Yams)", EXTRA / "libyaml.txt")
     add("BoltFFI Swift bindings", EXTRA / "boltffi.txt")
     add("facet_generate Swift runtime", EXTRA / "facet_generate.txt")
+    add("OpenSSL 3, The OpenSSL Project Authors", EXTRA / "Apache-2.0.txt")
     add("Swift Serde runtime, Copyright (c) Facebook, Inc. and its affiliates.",
         EXTRA / "serde-runtime.txt")
 

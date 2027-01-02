@@ -8,6 +8,7 @@ $(SRCROOT)/BuildSupport/bootstrap.sh
 $(SRCROOT)/Native/src/archive.rs
 $(SRCROOT)/Native/src/document.rs
 $(SRCROOT)/Native/src/journal.rs
+$(SRCROOT)/Native/src/pilot.rs
 $(SRCROOT)/Native/src/lib.rs
 $(SRCROOT)/Native/src/sessions.rs
 $(SRCROOT)/Native/src/validation.rs
