@@ -8,7 +8,9 @@ final class Workspace: ObservableObject {
     @Published var tour = false
     @Published var navigator = Navigator.spec
     @Published var page = Page.overview
-    @Published var panel: Panel?
+    @Published var panel: Panel? {
+        didSet { previewRequest = nil }
+    }
     @Published var rail = true
     @Published var inspector = true
     @Published var busy = false
@@ -48,8 +50,52 @@ final class Workspace: ObservableObject {
     @Published var raw = false
     private var entries = [String]()
     private var bridge: Bridge?
-    private var generation = UUID()
+    @Published private(set) var generation = UUID()
+    private var previewRequest: Task<Void, Never>? {
+        didSet { oldValue?.cancel() }
+    }
+    private var opening = false
+
+    // A new login retires pending display results, but local work never
+    // requires a login. Reopening the same checkout also starts a new window selection.
+    struct Request: Hashable {
+        let window: UUID
+        let login: UUID
+        let checkout: Checkout?
+    }
+
+    private let loginGeneration: () -> UUID
+
+    init(loginGeneration: @escaping () -> UUID = { WorkspaceLogin.generation }) {
+        self.loginGeneration = loginGeneration
+    }
+
+    var request: Request {
+        Request(window: generation, login: loginGeneration(), checkout: checkout)
+    }
+
+    func accepts(_ origin: Request) -> Bool {
+        guard origin == request, !opening else { return false }
+        do {
+            try origin.checkout?.checkSelection()
+            return true
+        } catch {
+            notice = error.localizedDescription
+            return false
+        }
+    }
+
+    func closeWindow() {
+        generation = UUID()
+        opening = false
+        busy = false
+        runningCheck = false
+        panel = nil
+        preview = []
+    }
+
     private var worker: Task<Void, Never>?
+    private var turn: String?
     private var past: [Location] = []
     private var draftsURL: URL? { checkout?.directory.appendingPathComponent("drafts.json") }
     private var editURL: URL? { checkout?.directory.appendingPathComponent("edits.json") }
@@ -156,12 +202,19 @@ final class Workspace: ObservableObject {
             notice = "Finish or stop this turn before changing folders."
             return
         }
-        let token = UUID()
-        generation = token
+        generation = UUID()
+        let token = request
+        opening = true
         busy = true
         panel = nil
         notice = nil
         Task {
+            defer {
+                if generation == token.window {
+                    opening = false
+                    busy = false
+                }
+            }
             do {
                 let (context, client, files, worktrees, branches, docs, config, entries) = try await Task.detached
                 {
@@ -202,10 +255,14 @@ final class Workspace: ObservableObject {
                         context, try Bridge(context), files.sorted(), worktrees, branches, docs, provider, entries
                     )
                 }.value
-                guard generation == token else { return }
+                guard token == request else { return }
                 let last = UserDefaults.standard.string(forKey: context.id + ".session")
                 let view = try await client.open(connected: config?.valid == true, selected: last)
-                guard generation == token else { return }
+                guard token == request else { return }
+                try context.checkBranch()
+                opening = false
+                panel = nil
+                preview = []
                 checkout = context
                 bridge = client
                 model = view
@@ -252,7 +309,6 @@ final class Workspace: ObservableObject {
                 }
                 welcome = false
                 tour = false
-                busy = false
                 if let entry {
                     navigator = .spec
                     edit(entry, remember: false)
@@ -261,14 +317,14 @@ final class Workspace: ObservableObject {
                 }
                 if goal { panel = .goal } else if setup { panel = .providers }
             } catch {
-                guard generation == token else { return }
+                guard token == request else { return }
                 notice = error.localizedDescription
-                busy = false
             }
         }
     }
 
     func navigate(_ target: Page, remember: Bool = true) {
+        previewRequest = nil
         if remember {
             past.append(
                 Location(
@@ -318,11 +374,16 @@ final class Workspace: ObservableObject {
         notice = "Couldn’t locate \(step.reference) in this workspace."
     }
     func openFile(_ file: String, remember: Bool = true) {
+        guard let checkout, !opening else { return }
+        do { try checkout.checkSelection() } catch {
+            notice = error.localizedDescription
+            return
+        }
         if docs.contains(where: { $0.path == file }) {
             edit(file)
             return
         }
-        guard let root = folder else { return }
+        let root = checkout.folder
         let source = root.appendingPathComponent(file).resolvingSymlinksInPath().standardizedFileURL
         do {
             let facts = try source.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
@@ -330,6 +391,7 @@ final class Workspace: ObservableObject {
                 let size = facts.fileSize, size < 2 * 1024 * 1024
             else { throw IdleError("Only text files under 2 MiB inside this folder can be previewed.") }
             let text = try String(contentsOf: source, encoding: .utf8)
+            try checkout.checkSelection()
             navigate(.file, remember: remember)
             path = file
             content = text
@@ -376,24 +438,26 @@ final class Workspace: ObservableObject {
         guard let checkout else { return }
         do {
             try checkout.checkBranch()
-            docs = try SpecStore(checkout, entries: entries).scan()
+            let scanned = try SpecStore(checkout, entries: entries).scan()
+            try checkout.checkSelection()
+            docs = scanned
         } catch { notice = error.localizedDescription }
     }
     func validate(save: Bool = false, changes: [SpecChange] = []) {
-        guard let checkout, !runningCheck else { return }
-        let token = generation
+        guard let checkout, !runningCheck, !opening else { return }
+        let token = request
         let entries = self.entries
         runningCheck = true
         check = nil
         Task {
-            defer { if token == generation { runningCheck = false } }
+            defer { if token.window == generation { runningCheck = false } }
             do {
                 let message = try await Task.detached {
                     let store = SpecStore(checkout, entries: entries)
                     if save { return try store.saveAndRecord(changes) }
                     return try store.validate(changes)
                 }.value
-                guard token == generation else { return }
+                guard accepts(token) else { return }
                 check = message.isEmpty ? "Spec checks passed." : message
                 if save {
                     for change in changes { edits.removeValue(forKey: change.path) }
@@ -410,19 +474,36 @@ final class Workspace: ObservableObject {
                     }
                     refresh()
                 }
-            } catch { if token == generation { check = error.localizedDescription } }
+            } catch { if accepts(token) { check = error.localizedDescription } }
+        }
+    }
+
+    @discardableResult
+    func load<Value>(
+        _ action: @escaping @MainActor () async throws -> Value,
+        exclusive: Bool = false,
+        apply: @escaping (Value) -> Void
+    ) -> Task<Void, Never> {
+        let origin = request
+        if exclusive { busy = true }
+        return Task {
+            defer { if exclusive, origin.window == generation { busy = false } }
+            guard !Task.isCancelled, accepts(origin) else { return }
+            do {
+                let value = try await action()
+                guard !Task.isCancelled, accepts(origin) else { return }
+                apply(value)
+            } catch {
+                if !Task.isCancelled, accepts(origin) { notice = error.localizedDescription }
+            }
         }
     }
 
     func update(_ action: @escaping (Bridge) async throws -> ViewModel, then: (() -> Void)? = nil) {
-        guard let bridge else { return }
-        Task {
-            do {
-                let view = try await action(bridge)
-                guard bridge === self.bridge else { return }
-                self.model = view
-                then?()
-            } catch { if bridge === self.bridge { notice = error.localizedDescription } }
+        guard let bridge, !opening else { return }
+        load({ try await action(bridge) }) { view in
+            self.model = view
+            then?()
         }
     }
     func timeline(_ event: TimelineEvent) { update { try await $0.timeline(event) } }
@@ -431,12 +512,14 @@ final class Workspace: ObservableObject {
         update { try await $0.refresh(connected: ready) }
     }
     func inspect(_ row: TimelineRow) {
+        previewRequest = nil
         focusedRow = row
         inspector = true
         timeline(.select(surface: .editor, occurrence: row.occurrence, open: false))
     }
     func importArchive() {
         guard let bridge, !busy, !hasRunning else { return }
+        let origin = request
         let picker = NSOpenPanel()
         picker.directoryURL = folder
         picker.canChooseDirectories = true
@@ -445,26 +528,18 @@ final class Workspace: ObservableObject {
         picker.prompt = "Copy into Activity"
         picker.message =
             "Choose an EditChain archive for this checkout. Idle copies its logs and blobs to Application Support and builds a separate index. The original stays unchanged."
-        guard picker.runModal() == .OK, let url = picker.url else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                model = try await bridge.importArchive(url)
-                navigator = .activity
-                navigate(.activity)
-            } catch { notice = error.localizedDescription }
+        guard picker.runModal() == .OK, let url = picker.url, accepts(origin), !busy else { return }
+        load({ try await bridge.importArchive(url) }, exclusive: true) { view in
+            self.model = view
+            self.navigator = .activity
+            self.navigate(.activity)
         }
     }
     func showDocument(_ row: TimelineRow, target: OpenTarget? = nil) {
-        guard let bridge else { return }
-        Task {
-            do {
-                let documents = try await bridge.documents(row, target: target)
-                guard bridge === self.bridge else { return }
-                preview = documents
-                panel = .preview
-            } catch { if bridge === self.bridge { notice = error.localizedDescription } }
+        guard let bridge, !opening, panel == nil else { return }
+        previewRequest = load({ try await bridge.documents(row, target: target) }) { documents in
+            self.preview = documents
+            self.panel = .preview
         }
     }
     func newSession(parent: String? = nil) {
@@ -477,19 +552,14 @@ final class Workspace: ObservableObject {
     }
     func create(_ title: String) {
         guard let bridge, !busy else { return }
-        busy = true
-        Task {
-            defer { if bridge === self.bridge { busy = false } }
-            do {
-                let created = try await bridge.create(title: title, parent: newParent)
-                guard bridge === self.bridge else { return }
-                panel = nil
-                navigate(.conversation)
-                model = created
-                navigator = .activity
-                selectedTurn = nil
-                if let id = checkout?.id { UserDefaults.standard.set(selection, forKey: id + ".session") }
-            } catch { if bridge === self.bridge { notice = error.localizedDescription } }
+        let parent = newParent
+        load({ try await bridge.create(title: title, parent: parent) }, exclusive: true) { [self] created in
+            panel = nil
+            navigate(.conversation)
+            model = created
+            navigator = .activity
+            selectedTurn = nil
+            UserDefaults.standard.set(selection, forKey: bridge.checkout.id + ".session")
         }
     }
     func select(_ id: String, remember: Bool = true) {
@@ -507,8 +577,8 @@ final class Workspace: ObservableObject {
                 UserDefaults.standard.set(id, forKey: bridge.checkout.id + ".session")
             })
     }
-    func configure(_ config: Provider?) {
-        guard let checkout, !hasRunning else { return }
+    func configure(_ config: Provider?, for origin: Request) {
+        guard let checkout, !hasRunning, accepts(origin) else { return }
         let destination = checkout.directory.appendingPathComponent("provider.json")
         do {
             try checkout.checkBranch()
@@ -553,23 +623,30 @@ final class Workspace: ObservableObject {
             guard let reply = answer(p), reply.status == "Succeeded", let prompt = p.text else { return [] }
             return [["role": "user", "content": prompt], ["role": "assistant", "content": reply.text]]
         }
+        let origin = request
         let key = Bridge.newID()
+        turn = key.requestId
         starting = true
         worker = Task {
             defer {
                 sending = nil
                 output = ""
                 worker = nil
+                turn = nil
                 starting = false
             }
+            guard accepts(origin) else { return }
             do {
                 if !FileManager.default.fileExists(atPath: destination.path) {
                     try JSONEncoder().encode(provider).write(to: destination, options: .withoutOverwriting)
                 }
-                model = try await bridge.submit(text, to: session, key: key)
-                if drafts[session] == text { updateDraft("", session: session) }
-                sending = session
-                starting = false
+                let submitted = try await bridge.submit(text, to: session, key: key)
+                if accepts(origin) {
+                    model = submitted
+                    if drafts[session] == text { updateDraft("", session: session) }
+                    sending = session
+                    starting = false
+                }
                 let result: ResultMessage
                 do {
                     try Task.checkCancellation()
@@ -578,7 +655,10 @@ final class Workspace: ObservableObject {
                         text, past: past, folder: bridge.checkout.folder,
                         resume: bridge.checkout.directory.appendingPathComponent("acp-" + session)
                     ) { [self] text in
-                        Task { @MainActor in if self.sending == session { self.output = text } }
+                        Task { @MainActor in
+                            guard self.turn == key.requestId, self.accepts(origin) else { return }
+                            self.output = text
+                        }
                     }
                     result = ResultMessage(
                         session: session, request: key.requestId, text: reply, outcome: .succeeded)
@@ -588,8 +668,11 @@ final class Workspace: ObservableObject {
                         text: Task.isCancelled ? output : error.localizedDescription,
                         outcome: Task.isCancelled ? .cancelled : .failed)
                 }
-                model = try await Task.detached { try await bridge.finish(result) }.value
+                // Finish an accepted local turn in its original store, even if its UI has gone away.
+                let finished = try await Task.detached { try await bridge.finish(result) }.value
+                if accepts(origin) { model = finished }
             } catch {
+                guard accepts(origin) else { return }
                 notice = error.localizedDescription
                 refresh()
             }

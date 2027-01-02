@@ -4,6 +4,7 @@ import SwiftUI
 struct ProviderSheet: View {
     @EnvironmentObject var w: Workspace
     @State private var config = Provider()
+    @State private var origin: Workspace.Request?
     @State private var tested: Provider?
     @State private var testing = false
     @State private var message = ""
@@ -56,6 +57,7 @@ struct ProviderSheet: View {
             ).font(.callout)
             HStack {
                 Button("Test connection") {
+                    guard let origin, w.accepts(origin) else { return }
                     testing = true
                     message = ""
                     tested = nil
@@ -64,10 +66,13 @@ struct ProviderSheet: View {
                         defer { testing = false }
                         do {
                             let result = try await candidate.test()
-                            try Task.checkCancellation()
+                            guard !Task.isCancelled, candidate == config, w.accepts(origin) else { return }
                             tested = candidate
                             message = "Connected · " + String(result.prefix(120))
-                        } catch { message = error.localizedDescription }
+                        } catch {
+                            guard !Task.isCancelled, candidate == config, w.accepts(origin) else { return }
+                            message = error.localizedDescription
+                        }
                     }
                 }.disabled(!config.valid || testing)
                 if testing { ProgressView().controlSize(.small) }
@@ -75,13 +80,27 @@ struct ProviderSheet: View {
             }
             HStack {
                 Button("Cancel") { w.panel = nil }.keyboardShortcut(.cancelAction)
-                if w.provider != nil { Button("Disconnect") { w.configure(nil) }.disabled(w.hasRunning) }
+                if w.provider != nil {
+                    Button("Disconnect") {
+                        if let origin { w.configure(nil, for: origin) }
+                    }.disabled(w.hasRunning)
+                }
                 Spacer()
-                Button("Use for this folder") { w.configure(config) }.buttonStyle(.borderedProminent)
+                Button("Use for this folder") {
+                    if let origin { w.configure(config, for: origin) }
+                }.buttonStyle(.borderedProminent)
                     .disabled(tested != config || w.checkout == nil || w.hasRunning || testing)
             }
-        }.padding(24).frame(width: 530).onAppear { config = w.provider ?? Provider() }.onDisappear {
-            task?.cancel()
-        }
+        }.padding(24).frame(width: 530)
+            .onAppear {
+                origin = w.request
+                config = w.provider ?? Provider()
+            }
+            .onChange(of: config) { _, _ in
+                task?.cancel()
+                tested = nil
+                message = ""
+            }
+            .onDisappear { task?.cancel() }
     }
 }

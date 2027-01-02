@@ -8,7 +8,7 @@ struct IdleApp: App {
     var body: some Scene {
         Window("Idle", id: "idle") {
             Shell().environmentObject(window).environmentObject(pilot)
-                .sheet(isPresented: $pilot.showingAccount) { WorkspaceAccount(pilot: pilot) }
+                .sheet(isPresented: $pilot.showingAccount) { WorkspaceAccount(pilot: pilot, window: window) }
                 .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
                     .receive(on: RunLoop.main)) { _ in
                     pilot.recheck(config: .managed, at: Date())
@@ -32,6 +32,7 @@ struct IdleApp: App {
                     NSApp.activate(ignoringOtherApps: true)
                     window.start()
                 }
+                .onDisappear { window.closeWindow() }
                 .onOpenURL { url in if url.isFileURL { window.open(url) } }
         }
         .windowStyle(.hiddenTitleBar)

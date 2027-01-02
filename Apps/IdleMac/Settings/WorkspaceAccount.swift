@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WorkspaceAccount: View {
     @ObservedObject var pilot: PilotSession
+    @ObservedObject var window: Workspace
     @Environment(\.dismiss) private var dismiss
     @State private var presenter = NSViewController()
 
@@ -16,7 +17,8 @@ struct WorkspaceAccount: View {
                 Text("Sign-in is unavailable. Check the managed profile and signed app with your administrator.")
             case .signedIn(let deadline):
                 Text("Signed in until \(deadline.formatted(date: .omitted, time: .standard)).")
-                MemberAccess().id(deadline)
+                MemberAccess(pilot: pilot, window: window, origin: window.request, deadline: deadline)
+                    .id(window.request)
                 Button("Sign Out of Idle") { pilot.signOut() }
             case .signingIn, .cancelling:
                 HStack {
@@ -65,6 +67,10 @@ private struct BrowserPresenter: NSViewControllerRepresentable {
 }
 
 private struct MemberAccess: View {
+    @ObservedObject var pilot: PilotSession
+    @ObservedObject var window: Workspace
+    let origin: Workspace.Request
+    let deadline: Date
     @State private var access: WorkspaceLogin.Access?
     @State private var loading = true
     @State private var request = UUID()
@@ -88,10 +94,15 @@ private struct MemberAccess: View {
             }
             .help("Refresh membership").disabled(loading)
         }
-        .task(id: request) {
+        .task(id: request) { [request] in
             loading = true
-            let result = await Task.detached(priority: .userInitiated) { try? WorkspaceLogin.access() }.value
-            guard !Task.isCancelled else { return }
+            let login = origin.login
+            let result = await Task.detached(priority: .userInitiated) {
+                try? WorkspaceLogin.access(for: login)
+            }.value
+            guard !Task.isCancelled, request == self.request, origin == window.request,
+                pilot.phase == .signedIn(deadline), Date() < deadline
+            else { return }
             access = result
             loading = false
         }

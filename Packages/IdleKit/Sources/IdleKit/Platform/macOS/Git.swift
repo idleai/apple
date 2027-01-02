@@ -1,6 +1,24 @@
 import Foundation
 
 extension Checkout {
+    // Git replaces this worktree's HEAD on checkout, even when returning
+    // to the same branch. Check it without spawning Git on every scroll.
+    struct Head: Hashable {
+        let file: URL
+        let number: UInt64
+        let modified: Date
+
+        init(_ file: URL) throws {
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            guard let number = attributes[.systemFileNumber] as? NSNumber,
+                let modified = attributes[.modificationDate] as? Date
+            else { throw IdleError("Couldn’t identify the current checkout.") }
+            self.file = file
+            self.number = number.uint64Value
+            self.modified = modified
+        }
+    }
+
     public static func open(_ url: URL, storage: URL? = nil) throws -> Checkout {
         let store =
             try storage
@@ -8,9 +26,13 @@ extension Checkout {
                 for: .applicationSupportDirectory, in: .userDomainMask,
                 appropriateFor: nil, create: true
             ).appendingPathComponent("ai.idle.mac/Workspaces")
+        let directory = try? git(url, ["rev-parse", "--absolute-git-dir"])
+        let head = try directory.map { try Head(URL(fileURLWithPath: $0).appendingPathComponent("HEAD")) }
         let name = try? git(url, ["symbolic-ref", "--quiet", "--short", "HEAD"])
         let branch = name ?? (try? git(url, ["rev-parse", "--verify", "HEAD"])) ?? ""
-        let result = Checkout(folder: url, branch: branch, storage: store)
+        guard (head == nil) == branch.isEmpty else { throw IdleError("Couldn’t resolve this checkout.") }
+        let result = Checkout(folder: url, branch: branch, storage: store, head: head)
+        try result.checkSelection()
         try FileManager.default.createDirectory(
             at: result.directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return result
@@ -21,7 +43,22 @@ extension Checkout {
         return String(decoding: output, as: UTF8.self).trimmingCharacters(in: .newlines)
     }
 
+    public func checkSelection() throws {
+        if let head {
+            guard (try? Head(head.file)) == head else {
+                throw IdleError("This checkout changed. Reopen the folder before continuing.")
+            }
+        } else if !branch.isEmpty || FileManager.default.fileExists(atPath: folder.appendingPathComponent(".git").path) {
+            try verifyBranch()
+        }
+    }
+
     public func checkBranch() throws {
+        try checkSelection()
+        try verifyBranch()
+    }
+
+    private func verifyBranch() throws {
         let actual =
             (try? Self.git(folder, ["symbolic-ref", "--quiet", "--short", "HEAD"]))
             ?? (try? Self.git(folder, ["rev-parse", "--verify", "HEAD"])) ?? ""

@@ -1,4 +1,4 @@
-import IdleKit
+@testable import IdleKit
 import XCTest
 
 final class HistoryIntegrationTests: XCTestCase {
@@ -88,10 +88,85 @@ final class HistoryIntegrationTests: XCTestCase {
         XCTAssertFalse(restored.sessions.sessions[0].actions.contains(.submitInput))
         let found = try await another.timeline(.find(surface: .editor, text: "precise result"))
         XCTAssertGreaterThan(found.history.timeline.editor.search.total, 0)
+        let linked = sandbox.appendingPathComponent("linked")
+        _ = try Checkout.git(repo, ["worktree", "add", "--detach", linked.path, "HEAD"])
+        let detached = try Checkout.open(linked, storage: sandbox)
+        XCTAssertEqual(detached.branch, try Checkout.git(repo, ["rev-parse", "HEAD"]))
         _ = try Checkout.git(repo, ["switch", "-c", "different"])
+        XCTAssertNoThrow(try detached.checkSelection())
         do {
             _ = try await bridge.create(title: "Wrong branch")
             XCTFail("Stale checkout accepted mutation")
         } catch {}
+        do {
+            _ = try await bridge.documents(commit)
+            XCTFail("Stale checkout returned a document")
+        } catch {}
+        do {
+            _ = try await bridge.timeline(.refresh(.editor))
+            XCTFail("Stale checkout returned activity")
+        } catch {}
+        _ = try Checkout.git(repo, ["switch", "main"])
+        XCTAssertThrowsError(try checkout.checkSelection())
+        let reopened = try Checkout.open(repo, storage: sandbox)
+        XCTAssertNoThrow(try reopened.checkSelection())
+        _ = try Checkout.git(linked, ["switch", "-c", "linked-branch"])
+        XCTAssertThrowsError(try detached.checkSelection())
+        XCTAssertNoThrow(try reopened.checkSelection())
+    }
+
+    func testMembershipReadRequiresOriginalLoginAndValidatedSelection() throws {
+        typealias Object = [String: Any]
+        var operations: [String] = []
+        var changeSelection = false
+        func call(_ input: Data) throws -> Data {
+            let request = try XCTUnwrap(JSONSerialization.jsonObject(with: input) as? Object)
+            let data = try XCTUnwrap(request["data"] as? Object)
+            if request["kind"] as? String == "bind_workspace" {
+                operations.append("bind")
+                let binding: Object = [
+                    "window": try XCTUnwrap(data["window"] as? String), "version": 1,
+                    "generation": "first", "workspace": "test", "membership_revision": "v1",
+                    "contributor": ["contributor_id": "member"]
+                ]
+                return try JSONSerialization.data(withJSONObject: binding)
+            }
+            var binding = try XCTUnwrap(data["binding"] as? Object)
+            let operation = try XCTUnwrap((data["operation"] as? Object)?["kind"] as? String)
+            operations.append(operation)
+            var result: Any = NSNull()
+            if operation == "snapshot" {
+                let member: Object = [
+                    "revision": "v1",
+                    "value": ["contributor_id": "member", "status": "active", "role": "viewer"]
+                ]
+                let snapshot: Object = [
+                    "workspace": ["value": ["id": "test", "name": "Example"]], "memberships": [member]
+                ]
+                result = snapshot
+            } else if operation == "validate", changeSelection {
+                binding["generation"] = "different"
+            }
+            return try JSONSerialization.data(withJSONObject: ["binding": binding, "result": result])
+        }
+
+        let login = WorkspaceLogin.generation
+        let access = try WorkspaceLogin.access(for: login, call: call)
+        XCTAssertEqual(access.workspace, "Example")
+        XCTAssertEqual(access.role, "Viewer")
+        XCTAssertEqual(operations, ["bind", "snapshot", "validate", "close"])
+        changeSelection = true
+        operations = []
+        XCTAssertThrowsError(try WorkspaceLogin.access(for: login, call: call))
+        XCTAssertEqual(operations, ["bind", "snapshot", "validate", "close"])
+
+        // Even failed cleanup followed by an identical login must retire queued requests.
+        XCTAssertFalse(WorkspaceLogin.replace { false })
+        XCTAssertTrue(WorkspaceLogin.replace { true })
+        operations = []
+        XCTAssertThrowsError(try WorkspaceLogin.access(for: login, call: call)) { error in
+            XCTAssertTrue(error is CancellationError)
+        }
+        XCTAssertTrue(operations.isEmpty)
     }
 }
